@@ -1,17 +1,13 @@
-const NAMES = ['Đô', 'Đô thăng', 'Rê', 'Rê thăng', 'Mi', 'Fa', 'Fa thăng', 'Sol', 'Sol thăng', 'La', 'La thăng', 'Si'];
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const WHITE_STEP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
 const FINGERS = {
   R: { 60: 1, 62: 2, 64: 3, 65: 4, 67: 5 },
   L: { 48: 5, 50: 4, 52: 3, 53: 2, 55: 1 },
 };
 const LOW = 48, HIGH = 72; // bàn phím trên màn hình: C3 đến C5
-const PRAISE = ['Tốt lắm.', 'Chuẩn rồi.', 'Rất tốt.', 'Đúng rồi.'];
 
 const $ = id => document.getElementById(id);
 const noteName = midi => NAMES[midi % 12];
 const isBlack = midi => [1, 3, 6, 8, 10].includes(midi % 12);
-const whiteIndex = midi => Math.floor(midi / 12) * 7 + WHITE_STEP[midi % 12];
 
 // 'E4:2' -> { midi: 64, beats: 2 }
 function parseNotes(text) {
@@ -24,35 +20,23 @@ for (const lesson of LESSONS) {
   for (const step of lesson.steps) if (step.notes) step.seq = parseNotes(step.notes);
 }
 
-// ---------- Giọng nói ----------
-const synth = window.speechSynthesis;
-let hasVoice = !!synth;
+// ---------- Giọng nói: phát tệp thu sẵn audio/<mã>.mp3 ----------
+// Dùng một phần tử audio duy nhất: lần phát đầu nằm trong cú chạm chọn bài, nhờ vậy
+// iPhone và iPad cho phép các lần phát sau (do nốt đàn kích hoạt) mà không cần chạm.
+const player = new Audio();
 
-function checkVoices() {
-  const voices = synth.getVoices();
-  // Danh sách rỗng nghĩa là chưa tải xong, hoặc máy tự chọn giọng theo ngôn ngữ: cứ thử đọc.
-  hasVoice = !voices.length || voices.some(v => v.lang.replace('_', '-').toLowerCase().startsWith('vi'));
-  $('voiceNote').hidden = hasVoice;
-}
-
-// Đọc một câu. `then` chạy khi đọc xong (hoặc sau một khoảng chờ, vì có máy không báo đọc xong).
-function speak(text, then) {
+// Nói câu có mã `id`. `then` chạy khi nói xong, hoặc sau 4 giây nếu tệp không phát được.
+function say(id, then) {
   let fired = false;
   const done = () => {
     if (fired) return;
     fired = true;
     if (then) then();
   };
-  if (!hasVoice) {
-    if (then) setTimeout(done, 1200);
-    return;
-  }
-  synth.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'vi-VN';
-  utterance.onend = utterance.onerror = done;
-  synth.speak(utterance);
-  if (then) setTimeout(done, 1500 + text.length * 80);
+  player.onended = player.onerror = done;
+  player.src = `audio/${id}.mp3`;
+  player.play().catch(done);
+  if (then) setTimeout(done, 4000);
 }
 
 // ---------- Âm thanh (phím chạm và Nghe mẫu) ----------
@@ -167,6 +151,7 @@ let praiseIdx = 0;
 let demoTimers = [];
 
 const currentStep = () => lesson.steps[stepIdx];
+const stepLine = () => `${lesson.id}-${stepIdx + 1}`;
 
 function openLesson(index) {
   lesson = LESSONS[index];
@@ -182,7 +167,7 @@ function goHome() {
   run++;
   lesson = null;
   stopDemo();
-  if (synth) synth.cancel();
+  player.pause();
   if (wakeLock) wakeLock.release();
   $('lesson').hidden = true;
   $('home').hidden = false;
@@ -198,7 +183,7 @@ function enterStep() {
   stopDemo();
   setFeedback('');
   render();
-  speak(currentStep().text);
+  say(stepLine());
 }
 
 function nextStep() {
@@ -212,7 +197,7 @@ function nextStep() {
     localStorage.setItem('piano.done', JSON.stringify(finishedIds));
   } catch (e) { /* xem ghi chú ở trên */ }
   render();
-  speak(`Hoàn thành bài học. ${lesson.end}`);
+  say(`${lesson.id}-end`);
 }
 
 function handleNote(midi) {
@@ -225,12 +210,12 @@ function handleNote(midi) {
   if (!ok) {
     misses[pos]++;
     wrongTotal++;
-    let message;
-    if (step.pc) message = step.hint;
-    else if (step.quiz || step.seq.length === 1) message = explainMiss(midi, target);
-    else message = `Chưa đúng, nốt ${noteName(target)}.`;
-    setFeedback(message, 'bad');
-    speak(message);
+    let line;
+    if (step.pc) line = `${stepLine()}-hint`;
+    else if (!step.quiz && step.seq.length > 1) line = `wrong-${NOTE_SLUG[target % 12]}`; // phím đang sáng, chỉ cần nhắc tên nốt
+    else if (midi % 12 === target % 12) line = midi < target ? 'low' : 'high';
+    else line = `${midi < target ? 'right' : 'left'}-${NOTE_SLUG[target % 12]}`;
+    tell(line, 'bad');
     render();
     return;
   }
@@ -248,39 +233,22 @@ function completeStep(step) {
   const bad = misses.flatMap((count, i) => (count ? [i] : []));
   // Đánh hết một câu nhưng có vấp: chỉ ra chỗ sai rồi cho đánh lại cả câu.
   if (step.seq && step.seq.length > 1 && bad.length) {
-    const places = bad.map(i => `nốt thứ ${i + 1} là ${noteName(step.seq[i].midi)}`).join(', ');
-    const message = bad.length > 3
-      ? 'Câu này còn vấp nhiều chỗ. Bạn đánh chậm lại rồi thử lại nhé.'
-      : `Bạn đánh hết câu rồi, nhưng còn vấp ở ${places}. Mình đánh lại câu này nhé.`;
-    marks = misses;
+    let line = 'review-some';
+    if (bad.length > 3) line = 'review-many';
+    else if (bad.length === 1) line = `review-${NOTE_SLUG[step.seq[bad[0]].midi % 12]}`;
+    marks = misses; // các nốt vấp được gạch đỏ trên dải nốt khi đánh lại
     misses = misses.map(() => 0);
     pos = 0;
-    setFeedback(message, 'bad');
-    speak(message);
+    tell(line, 'bad');
     render();
     return;
   }
   locked = true;
-  const message = marks ? 'Lần này chuẩn rồi.' : PRAISE[praiseIdx++ % PRAISE.length];
-  setFeedback(message, 'good');
   render();
   const thisRun = run;
-  speak(message, () => {
+  tell(marks ? 'retry-ok' : `praise-${(praiseIdx++ % 4) + 1}`, 'good', () => {
     if (thisRun === run) nextStep();
   });
-}
-
-function explainMiss(played, target) {
-  const side = target > played ? 'phải' : 'trái';
-  if (played % 12 === target % 12) {
-    const octaves = Math.abs(target - played) / 12;
-    return `Đúng là nốt ${noteName(target)}, nhưng ${target > played ? 'thấp' : 'cao'} hơn ${octaves} quãng tám. Hãy sang bên ${side}.`;
-  }
-  if (isBlack(played)) return `Bạn bấm một phím đen. Nốt ${noteName(target)} ở bên ${side}.`;
-  const distance = Math.abs(whiteIndex(target) - whiteIndex(played));
-  return distance === 1
-    ? `Bạn bấm ${noteName(played)}. Nốt ${noteName(target)} là phím trắng ngay bên ${side}.`
-    : `Bạn bấm ${noteName(played)}. Hãy đi sang ${side} ${distance} phím trắng để đến nốt ${noteName(target)}.`;
 }
 
 function playDemo() {
@@ -305,6 +273,12 @@ function stopDemo() {
 function setFeedback(text, kind = '') {
   $('feedback').textContent = text;
   $('feedback').className = kind;
+}
+
+// Hiện một câu của thầy lên màn hình và nói câu đó.
+function tell(line, kind, then) {
+  setFeedback(LINES[line], kind);
+  say(line, then);
 }
 
 function render() {
@@ -372,16 +346,10 @@ function renderHome() {
 buildKeyboard();
 renderHome();
 connectMidi();
-if (synth) {
-  checkVoices();
-  if (synth.addEventListener) synth.addEventListener('voiceschanged', checkVoices);
-} else {
-  $('voiceNote').hidden = false;
-}
 
 $('back').addEventListener('click', goHome);
 $('repeat').addEventListener('click', () => {
-  if (!locked) speak(currentStep().text);
+  if (!locked) say(stepLine());
 });
 $('demo').addEventListener('click', playDemo);
 $('skip').addEventListener('click', nextStep);

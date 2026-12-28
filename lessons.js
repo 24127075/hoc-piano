@@ -108,3 +108,33 @@ const LESSONS = [
     end: 'Cả hai tay của bạn đã biết thế tay Đô.',
   },
 ];
+
+// Mọi câu thầy nói, theo mã. Mỗi câu có một tệp thu sẵn audio/<mã>.mp3
+// (ElevenLabs, giọng "Trường - Calm and Clear Educator", model eleven_v4).
+// Sửa chữ của câu nào thì phải thu lại tệp của câu đó.
+const NAMES = ['Đô', 'Đô thăng', 'Rê', 'Rê thăng', 'Mi', 'Fa', 'Fa thăng', 'Sol', 'Sol thăng', 'La', 'La thăng', 'Si'];
+const NOTE_SLUG = { 0: 'do', 2: 're', 4: 'mi', 5: 'fa', 7: 'sol' }; // các nốt mà bài học yêu cầu bấm
+const LINES = {
+  'praise-1': 'Tốt lắm.',
+  'praise-2': 'Chuẩn rồi.',
+  'praise-3': 'Rất tốt.',
+  'praise-4': 'Đúng rồi.',
+  'retry-ok': 'Lần này chuẩn rồi.',
+  'low': 'Đúng tên nốt rồi, nhưng thấp quá. Hãy sang bên phải.',
+  'high': 'Đúng tên nốt rồi, nhưng cao quá. Hãy sang bên trái.',
+  'review-some': 'Bạn đánh hết câu rồi, nhưng còn vấp vài chỗ. Mình đánh lại câu này nhé.',
+  'review-many': 'Câu này còn vấp nhiều chỗ. Bạn đánh chậm lại rồi thử lại nhé.',
+};
+for (const [pc, slug] of Object.entries(NOTE_SLUG)) {
+  LINES[`wrong-${slug}`] = `Chưa đúng, nốt ${NAMES[pc]}.`;
+  LINES[`right-${slug}`] = `Chưa đúng. Nốt ${NAMES[pc]} ở bên phải.`;
+  LINES[`left-${slug}`] = `Chưa đúng. Nốt ${NAMES[pc]} ở bên trái.`;
+  LINES[`review-${slug}`] = `Bạn đánh hết câu rồi, nhưng còn vấp ở nốt ${NAMES[pc]}. Mình đánh lại câu này nhé.`;
+}
+for (const lesson of LESSONS) {
+  lesson.steps.forEach((step, i) => {
+    LINES[`${lesson.id}-${i + 1}`] = step.text;
+    if (step.hint) LINES[`${lesson.id}-${i + 1}-hint`] = step.hint;
+  });
+  LINES[`${lesson.id}-end`] = `Hoàn thành bài học. ${lesson.end}`;
+}
