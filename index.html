@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Học piano từ đầu</title>
+<meta name="claude:search" content="Ứng dụng học piano cho người mới bắt đầu, bằng tiếng Việt. Người học chọn bài, nghe hướng dẫn bằng giọng nói, đánh trên đàn MIDI hoặc chạm phím trên màn hình, và được báo ngay nốt nào sai để đánh lại. Giao diện tối màu sơn đàn, bàn phím ngà nằm ở đáy màn hình. Piano tutor, piano lessons, luyện đàn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Bố cục: lời thầy ở trên, bàn phím neo ở đáy màn hình, đúng chỗ cây đàn nằm trước mặt. */
+  --lacquer: #15110e;
+  --lacquer-raised: #231d18;
+  --ivory: #f4efe3;
+  --ivory-shade: #e2d9c6;
+  --ivory-dim: #b3a896;
+  --line: #f4efe326;
+  --brass: #e0a93f;
+  --felt: #8f1d2c;
+  --good: #63c283;
+  --bad: #f07a66;
+  --display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --body: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--lacquer);
+  color: var(--ivory);
+  font: 400 1rem/1.5 var(--body);
+  -webkit-text-size-adjust: 100%;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .4rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: .875rem;
+  color: var(--ivory-dim);
+  text-align: left;
+}
+.chip::before {
+  content: '';
+  flex: none;
+  width: .55rem;
+  height: .55rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--ivory-dim);
+}
+.chip.on { color: var(--ivory); }
+.chip.on::before { background: var(--good); border-color: var(--good); }
+
+.btn {
+  padding: .6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 500;
+}
+.btn.primary { background: var(--brass); border-color: var(--brass); color: var(--lacquer); }
+
+/* ----- Danh sách bài ----- */
+#home {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2.25rem 1.25rem 3rem;
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
+}
+h1 {
+  margin: 0;
+  font: 600 clamp(2.3rem, 8vw, 3.5rem)/1.05 var(--display);
+  letter-spacing: -.01em;
+  text-wrap: balance;
+}
+.lede { margin: .75rem 0 0; max-width: 34em; color: var(--ivory-dim); }
+#voiceNote { margin: 0; max-width: 34em; color: var(--brass); font-size: .9375rem; }
+#lessonList {
+  justify-self: stretch;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+#lessonList button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.5rem 1fr auto;
+  gap: .75rem;
+  align-items: baseline;
+  padding: 1rem .25rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.num { font: 500 1.7rem/1 var(--display); color: var(--brass); font-variant-numeric: tabular-nums; }
+.title { display: block; font-weight: 600; font-size: 1.0625rem; }
+.blurb { display: block; color: var(--ivory-dim); font-size: .9375rem; }
+.state { color: var(--good); font-size: .8125rem; font-weight: 500; }
+
+/* ----- Màn hình học ----- */
+#lesson {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+}
+.bar { display: flex; align-items: center; gap: .75rem; padding: .7rem 1rem; }
+#back { padding: .4rem .2rem; color: var(--ivory-dim); font-weight: 500; white-space: nowrap; }
+.where { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#lessonTitle { font: 600 1.0625rem/1.25 var(--display); }
+#stepCount { color: var(--ivory-dim); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.progress { height: 3px; background: var(--line); }
+#progressFill { display: block; height: 100%; background: var(--brass); transition: width .3s; }
+
+.stage { overflow-y: auto; padding: 1.25rem 1rem; }
+#practice, #endPanel { display: grid; gap: 1rem; justify-items: start; }
+#handTag {
+  margin: 0;
+  color: var(--brass);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+#handTag:empty { display: none; }
+#say {
+  margin: 0;
+  max-width: 30em;
+  font-size: clamp(1.25rem, 1rem + 1.5vw, 1.85rem);
+  line-height: 1.4;
+}
+#strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+#strip:empty { display: none; }
+/* Độ rộng ô nốt tỉ lệ với độ dài nốt (số phách). */
+#strip li {
+  position: relative;
+  min-width: calc(var(--beats) * 2.9rem);
+  padding: .4rem .55rem .65rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--lacquer-raised);
+  color: var(--ivory-dim);
+  font-weight: 500;
+}
+#strip li.now { border-color: var(--brass); color: var(--ivory); }
+#strip li.done { color: var(--good); }
+#strip li.miss::after {
+  content: '';
+  position: absolute;
+  left: .55rem;
+  bottom: .3rem;
+  width: 1.1rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bad);
+}
+#feedback { margin: 0; min-height: 1.5em; max-width: 34em; font-weight: 500; }
+#feedback.bad { color: var(--bad); }
+#feedback.good { color: var(--good); }
+
+#endPanel h2 { margin: 0; font: 600 clamp(1.8rem, 6vw, 2.6rem)/1.1 var(--display); }
+#endPanel p { margin: 0; max-width: 30em; }
+#endText { font-size: 1.25rem; }
+#endStats { color: var(--ivory-dim); }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+#controls { display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem 1rem .9rem; }
+
+/* ----- Bàn phím: dải nỉ đỏ nằm sau hàng phím như trên đàn thật ----- */
+.felt { height: 7px; background: var(--felt); }
+.kb {
+  --w: calc(100% / 15);
+  --bw: calc(var(--w) * .6);
+  position: relative;
+  display: flex;
+  height: clamp(130px, 32vh, 280px);
+  background: var(--lacquer);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.key {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .3rem;
+  padding-bottom: .5rem;
+  border-radius: 0 0 5px 5px;
+  transition: background-color .12s;
+}
+.white {
+  flex: 1;
+  min-width: 0;
+  background: linear-gradient(var(--ivory), var(--ivory-shade));
+  box-shadow: inset -1px 0 0 var(--ivory-dim);
+  color: var(--lacquer);
+}
+.black {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: var(--bw);
+  height: 60%;
+  background: var(--lacquer);
+  box-shadow: inset 0 -5px 0 var(--lacquer-raised);
+}
+.key.target { background: var(--brass); }
+.key.press { background: var(--ivory-dim); }
+.key.good { background: var(--good); }
+.key.bad { background: var(--bad); }
+.lab { font-size: .7rem; font-weight: 600; opacity: 0; }
+.c .lab, .target .lab { opacity: .8; }
+.middle .lab { text-decoration: underline; text-decoration-color: var(--felt); text-decoration-thickness: 3px; text-underline-offset: 3px; }
+.finger {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--lacquer);
+  color: var(--brass);
+  font: 600 .95rem/1.5rem var(--display);
+  text-align: center;
+}
+.finger:empty { display: none; }
+
+dialog {
+  max-width: min(32rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--lacquer-raised);
+  color: var(--ivory);
+}
+dialog::backdrop { background: #000a; }
+dialog h2 { margin: 0 0 .75rem; font: 600 1.4rem/1.2 var(--display); }
+dialog h3 { margin: 1rem 0 .25rem; font-size: .9375rem; color: var(--brass); }
+dialog p { margin: 0; color: var(--ivory-dim); }
+dialog .row { margin-top: 1.25rem; }
+
+/* Điện thoại xoay ngang: màn hình thấp, thu gọn để lời hướng dẫn không bị che. */
+@media (max-height: 500px) {
+  .bar { padding: .35rem 1rem; }
+  .where { flex-direction: row; align-items: baseline; gap: .6rem; }
+  .stage { padding: .6rem 1rem; }
+  #practice { gap: .45rem; }
+  #say { font-size: 1.05rem; line-height: 1.35; max-width: none; }
+  #strip li { padding: .2rem .5rem .45rem; }
+  #controls { padding: .1rem 1rem .5rem; }
+  #controls .btn { padding: .3rem .75rem; font-size: .875rem; }
+  .kb { height: 30vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<main id="home">
+  <header>
+    <h1>Học piano từ đầu</h1>
+    <p class="lede">Chọn một bài, đặt máy lên giá nhạc rồi làm theo lời hướng dẫn. Bạn chỉ cần đánh đàn: bấm đúng thì bài tự đi tiếp, bấm sai sẽ được chỉ lại.</p>
+  </header>
+  <button class="chip" type="button">Đang tìm đàn</button>
+  <p id="voiceNote" hidden>Máy này chưa có giọng đọc tiếng Việt, nên lời hướng dẫn chỉ hiện bằng chữ. Trên iPhone và iPad: Cài đặt, Trợ năng, Nội dung được đọc, Giọng nói, Tiếng Việt.</p>
+  <ol id="lessonList"></ol>
+</main>
+
+<main id="lesson" hidden>
+  <header class="bar">
+    <button id="back" type="button">‹ Các bài</button>
+    <div class="where">
+      <span id="lessonTitle"></span>
+      <span id="stepCount"></span>
+    </div>
+    <button class="chip" type="button">Đang tìm đàn</button>
+  </header>
+  <div class="progress"><span id="progressFill"></span></div>
+
+  <section class="stage">
+    <div id="practice">
+      <p id="handTag"></p>
+      <p id="say"></p>
+      <ol id="strip"></ol>
+      <p id="feedback" aria-live="polite"></p>
+    </div>
+    <div id="endPanel" hidden>
+      <h2>Hoàn thành</h2>
+      <p id="endText"></p>
+      <p id="endStats"></p>
+      <div class="row">
+        <button id="nextLesson" class="btn primary" type="button">Bài tiếp theo</button>
+        <button id="again" class="btn" type="button">Học lại bài này</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="controls">
+    <button id="repeat" class="btn" type="button">Nghe lại</button>
+    <button id="demo" class="btn" type="button">Nghe mẫu</button>
+    <button id="skip" class="btn" type="button">Bỏ qua</button>
+  </div>
+  <div class="felt"></div>
+  <div id="kb" class="kb"></div>
+</main>
+
+<dialog id="midiHelp">
+  <h2>Nối đàn với máy</h2>
+  <p>Ứng dụng nhận nốt bạn đánh qua cổng MIDI của đàn, bằng cáp USB hoặc Bluetooth.</p>
+  <h3>iPhone và iPad</h3>
+  <p>Safari không nhận MIDI. Hãy cài ứng dụng MIDIWeb Browser từ App Store, rồi mở địa chỉ trang này trong ứng dụng đó.</p>
+  <h3>Android và máy tính</h3>
+  <p>Mở trang bằng Chrome, cắm cáp USB từ đàn vào máy, rồi chọn Cho phép khi trình duyệt hỏi quyền dùng thiết bị MIDI.</p>
+  <h3>Chưa nối được</h3>
+  <p>Bạn vẫn học được bằng cách chạm vào các phím trên màn hình.</p>
+  <div class="row">
+    <button id="retryMidi" class="btn primary" type="button">Tìm đàn lại</button>
+    <button id="closeHelp" class="btn" type="button">Đóng</button>
+  </div>
+</dialog>
+
+<script src="lessons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
