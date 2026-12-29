@@ -259,8 +259,8 @@ h1 {
 
 .stage { overflow-y: auto; padding: 1.1rem 1rem; display: flex; flex-direction: column; }
 #endPanel { flex: none; display: grid; gap: 1rem; justify-items: start; }
-/* Phần nốt nhạc là thứ người học nhìn khi đánh nên không bao giờ bị đẩy khỏi màn hình:
-   thiếu chỗ thì lời thầy thu lại trước (cuộn được, vì đã có giọng đọc), rồi mới tới dải nốt. */
+/* Phần nốt nhạc là thứ người học nhìn khi đánh nên không bao giờ bị đẩy khỏi màn hình. Thiếu chỗ thì
+   dải nốt dài thu lại trước (nó tự cuộn theo nốt đang chờ), kế đó lời thầy mới thu lại (cuộn được, vì đã có giọng đọc). */
 #practice { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
 #practice > * { flex: none; }
 #handTag { margin: 0; padding: .1rem .6rem; background: var(--blue); color: #fff; font-size: .875rem; font-weight: 600; }
@@ -277,7 +277,7 @@ h1 {
   font-weight: 500;
   line-height: 1.4;
 }
-#practice > #say { flex: 0 10 auto; min-height: calc(1.4em + 1.8rem + 5px); overflow-y: auto; } /* thu lại nhưng luôn còn ít nhất một dòng */
+#practice > #say { flex: 0 1 auto; min-height: calc(1.4em + 1.8rem + 5px); overflow-y: auto; } /* thu lại nhưng luôn còn ít nhất một dòng */
 #strip {
   position: relative; /* để tính chỗ cuộn tới nốt đang chờ */
   list-style: none;
@@ -289,7 +289,8 @@ h1 {
   gap: .45rem;
 }
 #strip:empty { display: none; }
-#practice > #strip { flex: 0 1 auto; min-height: 3.5rem; max-width: 100%; overflow-y: auto; }
+#practice > #strip { flex: 0 50 auto; min-height: 3.5rem; max-width: 100%; overflow-y: auto; }
+#practice > #strip:has(li:nth-child(13)) { min-height: 10.8rem; } /* câu dài: luôn thấy được ba hàng */
 /* Mỗi ô là một lần bấm: tên nốt ở trên, số ngón ở dưới. Độ rộng ô tỉ lệ với độ dài nốt (số phách). */
 #strip li {
   display: flex;
@@ -425,9 +426,15 @@ dialog .row { margin-top: 1.25rem; }
   #lesson .chip { gap: 0; padding: .5rem; font-size: 0; }
 }
 
+/* Màn hình thấp (điện thoại nhỏ, hoặc còn thanh địa chỉ của trình duyệt): các phần xếp sát nhau hơn. */
+@media (max-height: 700px) {
+  .stage { padding: .8rem 1rem; }
+  #practice { gap: .65rem; }
+}
+
 /* Điện thoại xoay ngang: màn hình thấp mà rộng, nên lời thầy nằm bên trái, nốt nhạc bên phải. */
 @media (max-height: 500px) {
-  :root { --staff-h: clamp(104px, 100vh - 150px, 196px); }
+  :root { --staff-h: clamp(104px, 100vh - 156px, 196px); }
   body:not(.piano) { --staff-h: 104px; } /* còn bàn phím trên màn hình thì khuông nhạc phải nhỏ lại */
   .bar { padding: .3rem 1rem; }
   .where { flex-direction: row; align-items: baseline; gap: .6rem; }
@@ -454,7 +461,7 @@ dialog .row { margin-top: 1.25rem; }
 }
 @supports (height: 100dvh) {
   @media (max-height: 500px) {
-    :root { --staff-h: clamp(104px, 100dvh - 150px, 196px); }
+    :root { --staff-h: clamp(104px, 100dvh - 156px, 196px); }
   }
 }
 

@@ -843,9 +843,14 @@ function render() {
         if (left.firstChild) chip.prepend(left);
         return chip;
       }));
-      // Câu dài có thể tràn khung: giữ nốt đang chờ ở giữa khung, vì tay người học đang ở trên đàn.
+      // Câu dài có thể tràn khung: dải nốt tự cuộn theo từng hàng, vì tay người học đang ở trên đàn.
+      // Hàng ngay trên nốt đang chờ nằm sát mép trên, nên không hàng nào bị cắt ngang ở mép đó.
       const now = $('strip').querySelector('.now');
-      if (now) $('strip').scrollTop = now.offsetTop - ($('strip').clientHeight - now.offsetHeight) / 2;
+      if (now) {
+        const above = [...$('strip').children].filter(chip => chip.offsetTop < now.offsetTop).pop();
+        const fits = above && now.offsetTop + now.offsetHeight - above.offsetTop <= $('strip').clientHeight;
+        $('strip').scrollTop = fits ? above.offsetTop : now.offsetTop;
+      }
     }
 
     target = step.seq && step.seq[pos];
