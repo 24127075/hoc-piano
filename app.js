@@ -5,11 +5,10 @@ const FINGERS = {
   L: { 48: 5, 50: 4, 52: 3, 53: 2, 55: 1 },
 };
 FINGERS.B = { ...FINGERS.L, ...FINGERS.R }; // bài hai tay
-const HAND_NAME = { R: 'Tay phải', L: 'Tay trái', B: 'Hai tay' };
+const HAND_NAME = { R: 'Tay phải', L: 'Tay trái', B: 'Hai tay, ô xanh là tay trái' };
 const LOW = 47, HIGH = 72;  // bàn phím trên màn hình: Si 2 đến Đô 5
 const METER = 4;            // mọi bài đều nhịp 4 phách
 const BEAT_TOLERANCE = 0.3; // bấm lệch quá chừng này của một phách thì tính là sớm hoặc trễ
-const STAFF_SCALE = 1.4;    // khuông nhạc vẽ to hơn kích thước gốc chừng này cho dễ đọc
 
 // Nét vẽ khoá Sol và khoá Fa (lấy từ phông Noto Music, giấy phép OFL), theo hệ 1000 đơn vị, trục dọc hướng lên.
 const CLEF = {
@@ -151,6 +150,7 @@ const MIDI_LABEL = {
 let midiName = '';
 function setMidi(state, deviceName) {
   midiName = state === 'on' ? deviceName : '';
+  document.body.classList.toggle('piano', state === 'on'); // đã nối đàn thật thì không vẽ bàn phím trên màn hình
   for (const chip of document.querySelectorAll('.chip')) {
     chip.textContent = state === 'on' ? deviceName : MIDI_LABEL[state];
     chip.classList.toggle('on', state === 'on');
@@ -711,6 +711,10 @@ function starRow(count) {
   return row;
 }
 
+// Số ngón của nốt thứ i trong câu. Bước kiểm tra thì giấu, tới khi bấm trật nốt đó hai lần mới gợi ý.
+const hinted = (step, i) => !step.quiz || (i === pos && misses[i] >= 2);
+const fingersOf = (step, i) => (hinted(step, i) ? { ...FINGERS[step.hand], ...step.seq[i].fingers } : {});
+
 // Trạng thái của nốt thứ i trong câu, dùng chung cho dải tên nốt và khuông nhạc.
 function noteState(i) {
   let state = '';
@@ -745,7 +749,8 @@ function drawStaff(step) {
       if (note.beats < 1) group.append(svg('path', { class: 'flag', d: `M${stemX} ${tip} q10 ${up ? 7 : -7} 5 ${up ? 19 : -19}` }));
     }
     if (note.beats === 1.5 || note.beats === 3) group.append(svg('circle', { class: 'dot', cx: x + 12, cy: y % 10 === 0 ? y - 5 : y, r: 1.9 }));
-    if (!step.quiz) group.append(svg('text', { class: 'name', x, y: 127 }, noteName(note.midis[0])));
+    if (hinted(step, i)) group.append(svg('text', { class: 'name', x, y: 127 }, noteName(note.midis[0])));
+    group.append(svg('text', { class: 'fingering', x, y: 24 }, fingersOf(step, i)[note.midis[0]] || '')); // số ngón ghi trên nốt
     group.append(svg('line', { class: 'missmark', x1: x - 7, x2: x + 7, y1: 135, y2: 135 }));
     notes.append(group);
 
@@ -759,13 +764,13 @@ function drawStaff(step) {
   });
 
   const width = x + 6;
-  const root = svg('svg', { class: 'staff', width: width * STAFF_SCALE, height: 140 * STAFF_SCALE, viewBox: `0 0 ${width} 140` });
+  const root = svg('svg', { class: 'staff', viewBox: `0 0 ${width} 140`, style: `--units: ${width}` }); // cỡ trên màn hình do CSS định
   for (let y = 40; y <= 80; y += 10) root.append(svg('line', { class: 'rule', x1: 2, x2: width - 2, y1: y, y2: y }));
   root.append(svg('line', { class: 'bar', x1: width - 2, x2: width - 2, y1: 40, y2: 80 }));
   root.append(svg('path', { class: 'clef', d: bass ? CLEF.fa : CLEF.sol, transform: 'translate(8 84) scale(.054 -.054)' }));
   for (const y of [59, 79]) root.append(svg('text', { class: 'meter', x: 62, y }, METER)); // số chỉ nhịp 4/4
   root.append(notes);
-  return { root, nowX };
+  return { root, nowX, width };
 }
 
 function render() {
@@ -815,20 +820,32 @@ function render() {
     $('staff').hidden = !onStaff;
     $('strip').hidden = !!onStaff;
     if (onStaff) {
-      const { root, nowX } = drawStaff(step);
+      const { root, nowX, width } = drawStaff(step);
       $('staff').replaceChildren(root);
-      $('staff').scrollLeft = nowX * STAFF_SCALE - $('staff').clientWidth / 2; // giữ nốt đang chờ ở giữa khung
+      const scale = root.getBoundingClientRect().width / width;
+      $('staff').scrollLeft = nowX * scale - $('staff').clientWidth / 2; // giữ nốt đang chờ ở giữa khung
     } else {
       $('strip').replaceChildren(...(step.seq || []).map((note, i) => {
         const chip = document.createElement('li');
-        chip.textContent = note.midis.map(noteName).join(' · ');
         chip.style.setProperty('--beats', note.beats);
         chip.className = noteState(i);
+        const fingers = fingersOf(step, i);
+        const left = document.createElement('span'); // bài hai tay: các nốt của tay trái (dưới Đô giữa) gom vào một ô
+        left.className = 'left';
+        for (const midi of note.midis) {
+          const part = document.createElement('span');
+          part.className = 'part';
+          part.innerHTML = '<b></b><small></small>';
+          part.firstChild.textContent = noteName(midi);
+          part.lastChild.textContent = fingers[midi] || '';
+          (step.hand === 'B' && midi < 60 ? left : chip).append(part);
+        }
+        if (left.firstChild) chip.prepend(left);
         return chip;
       }));
-      // Câu dài có thể tràn khung: luôn giữ nốt đang chờ trong tầm nhìn, vì tay người học đang ở trên đàn.
+      // Câu dài có thể tràn khung: giữ nốt đang chờ ở giữa khung, vì tay người học đang ở trên đàn.
       const now = $('strip').querySelector('.now');
-      if (now) now.scrollIntoView({ block: 'nearest' });
+      if (now) $('strip').scrollTop = now.offsetTop - ($('strip').clientHeight - now.offsetHeight) / 2;
     }
 
     target = step.seq && step.seq[pos];
