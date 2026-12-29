@@ -37,7 +37,14 @@ function parseNotes(text) {
   });
 }
 for (const lesson of LESSONS) {
-  for (const step of lesson.steps) if (step.notes) step.seq = parseNotes(step.notes);
+  lesson.steps.forEach((step, i) => {
+    if (step.notes) step.seq = parseNotes(step.notes);
+    // Mỗi bước tự mang theo những gì nó cần để chạy một mình, vì buổi ôn tập trộn các bước của nhiều bài.
+    step.line = `${lesson.id}-${i + 1}`; // mã câu thầy nói
+    step.hand = lesson.hand;
+    step.staff = !!lesson.staff;
+    step.from = lesson.title;
+  });
 }
 // Bài còn là bản nháp (chưa thu âm) chỉ hiện khi mở trang với đuôi #nhap.
 const COURSE = location.hash === '#nhap' ? LESSONS : LESSONS.filter(lesson => !lesson.draft);
@@ -189,7 +196,9 @@ function dayKey(shift = 0) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 // Số nốt đếm riêng theo từng máy (by[mã máy]) rồi cộng lại, nhờ vậy gộp sổ của hai máy không bao giờ đếm trùng.
-const journal = { days: {}, by: {}, low: 0, high: 0, best: 0, clean: false, beat: false };
+// stars: số sao cao nhất của từng bài. slip / fix: lần gần nhất một câu bị vấp / được đánh sạch (mili giây),
+// câu nào vấp sau lần đánh sạch gần nhất thì cần ôn. daily: ngày gần nhất đã làm xong buổi ôn.
+const journal = { days: {}, by: {}, low: 0, high: 0, best: 0, clean: false, beat: false, stars: {}, slip: {}, fix: {}, daily: '' };
 let deviceId = '';
 try {
   Object.assign(journal, JSON.parse(localStorage.getItem('piano.journal')));
@@ -270,6 +279,10 @@ function mergeProgress(remote) {
   journal.high = Math.max(journal.high, theirs.high || 0);
   journal.clean = journal.clean || !!theirs.clean;
   journal.beat = journal.beat || !!theirs.beat;
+  for (const field of ['stars', 'slip', 'fix']) {
+    for (const key in theirs[field]) journal[field][key] = Math.max(journal[field][key] || 0, theirs[field][key]);
+  }
+  if ((theirs.daily || '') > journal.daily) journal.daily = theirs.daily;
   journal.best = Math.max(journal.best, theirs.best || 0, streak());
 }
 
@@ -375,10 +388,11 @@ let run = 0;         // tăng mỗi lần đổi bước hay nghe lại, để b
 let praiseIdx = 0;
 let demoTimers = [];
 let skipped = false; // bài có bước bị bỏ qua thì không tính là "sạch bong"
+let faults = 0;       // số lượt đánh theo nhịp bị hỏng trong bài này
 let beat = null;     // lượt đánh theo máy gõ nhịp đang chạy (xem startCount)
 
 const currentStep = () => lesson.steps[stepIdx];
-const stepLine = () => `${lesson.id}-${stepIdx + 1}`;
+const stepLine = () => currentStep().line;
 // Bọc một việc sẽ làm sau: chỉ làm nếu người học vẫn đang ở đúng chỗ đó.
 const later = action => {
   const thisRun = run;
@@ -387,11 +401,42 @@ const later = action => {
   };
 };
 
+// Số nốt và hợp âm phải bấm trong cả bài.
+const targetCount = item => item.steps.reduce((sum, step) => sum + (step.seq ? step.seq.length : 1), 0);
+
+// Sao của lần học này, theo tỉ lệ bấm trúng: từ 95% được 3 sao, từ 80% được 2 sao. Bỏ qua bước nào thì chỉ 1 sao.
+function earnedStars() {
+  if (skipped) return 1;
+  const targets = targetCount(lesson);
+  const accuracy = targets / (targets + wrongTotal + faults);
+  return accuracy >= 0.95 ? 3 : accuracy >= 0.8 ? 2 : 1;
+}
+
+// Buổi ôn: tối đa 5 câu đang vấp (vấp lâu nhất ôn trước). Không có câu nào đang vấp thì ôn câu chót,
+// tức là cả bài, của hai bài lâu chưa đánh nhất.
+function buildReview() {
+  const weak = COURSE.flatMap(item => item.steps)
+    .filter(step => (journal.slip[step.line] || 0) > (journal.fix[step.line] || 0))
+    .sort((a, b) => journal.slip[a.line] - journal.slip[b.line])
+    .slice(0, 5);
+  if (weak.length) return { steps: weak, weak: true };
+  const songs = COURSE.filter(item => finishedIds.includes(item.id))
+    .map(item => item.steps[item.steps.length - 1])
+    .sort((a, b) => (journal.fix[a.line] || 0) - (journal.fix[b.line] || 0))
+    .slice(0, 2);
+  return { steps: songs, weak: false };
+}
+
 function openLesson(index) {
-  lesson = COURSE[index];
+  startLesson(COURSE[index]);
+}
+
+function startLesson(item) {
+  lesson = item;
   stepIdx = 0;
   wrongTotal = 0;
   skipped = false;
+  faults = 0;
   $('home').hidden = true;
   $('lesson').hidden = false;
   keepAwake();
@@ -437,11 +482,16 @@ function nextStep() {
   locked = false;
   stopDemo();
   stopCount();
-  if (!finishedIds.includes(lesson.id)) finishedIds.push(lesson.id);
-  if (!wrongTotal && !skipped) journal.clean = true;
+  if (lesson.review) {
+    journal.daily = dayKey();
+  } else {
+    if (!finishedIds.includes(lesson.id)) finishedIds.push(lesson.id);
+    journal.stars[lesson.id] = Math.max(journal.stars[lesson.id] || 0, earnedStars());
+    if (!wrongTotal && !skipped) journal.clean = true;
+  }
   saveProgress();
   render();
-  say(`${lesson.id}-end`);
+  say(lesson.endLine || `${lesson.id}-end`);
 }
 
 function noteOn(midi) {
@@ -509,11 +559,13 @@ function completeStep(step) {
     marks = misses;
     misses = misses.map(() => 0);
     pos = 0;
+    journal.slip[step.line] = Date.now();
     tell(line, 'bad');
     render();
     return;
   }
   locked = true;
+  journal[marks || misses.some(Boolean) ? 'slip' : 'fix'][step.line] = Date.now();
   logStep();
   render();
   tell(marks ? 'retry-ok' : `praise-${(praiseIdx++ % 4) + 1}`, 'good', later(nextStep));
@@ -589,12 +641,15 @@ function finishCount() {
   if (!line) {
     locked = true;
     if (!marks) journal.beat = true; // trúng nhịp ngay lần đầu
+    journal[marks ? 'slip' : 'fix'][step.line] = Date.now();
     logStep();
     render();
     tell(`beat-good-${(praiseIdx++ % 2) + 1}`, 'good', later(nextStep));
     return;
   }
   marks = line === 'beat-notes' ? misses : offBeat;
+  faults++;
+  journal.slip[step.line] = Date.now();
   misses = misses.map(() => 0);
   pos = 0;
   render();
@@ -642,6 +697,20 @@ function svg(tag, attrs, text) {
   return el;
 }
 
+// Hàng 3 ngôi sao, tô vàng `count` ngôi đầu.
+function starRow(count) {
+  const row = document.createElement('span');
+  row.className = 'stars';
+  row.dataset.stars = count;
+  row.setAttribute('aria-label', `${count} trên 3 sao`);
+  for (let i = 0; i < 3; i++) {
+    const star = svg('svg', { class: i < count ? 'star on' : 'star', viewBox: '0 0 20 20' });
+    star.append(svg('path', { d: 'M10 1.6l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L1.4 7.9l6-.8z' }));
+    row.append(star);
+  }
+  return row;
+}
+
 // Trạng thái của nốt thứ i trong câu, dùng chung cho dải tên nốt và khuông nhạc.
 function noteState(i) {
   let state = '';
@@ -654,7 +723,7 @@ function noteState(i) {
 // Khuông nhạc cho một câu một bè. Mỗi bậc (đường kẻ hoặc khe) cách nhau 5 đơn vị,
 // đường kẻ dưới cùng nằm ở y = 80. Trả về hình vẽ và vị trí ngang của nốt đang chờ.
 function drawStaff(step) {
-  const bass = lesson.hand === 'L';
+  const bass = step.hand === 'L';
   const bottom = bass ? 18 : 30; // bậc của đường kẻ dưới cùng: Sol 2 với khoá Fa, Mi 4 với khoá Sol
   const degree = midi => (Math.floor(midi / 12) - 1) * 7 + WHITE_STEP[midi % 12];
   const notes = svg('g');
@@ -705,7 +774,9 @@ function render() {
   const step = lesson.steps[stepIdx];
 
   $('lessonTitle').textContent = lesson.title;
-  $('stepCount').textContent = finished ? 'Hoàn thành' : `Bước ${stepIdx + 1}/${total}`;
+  if (finished) $('stepCount').textContent = 'Hoàn thành';
+  else if (lesson.review) $('stepCount').textContent = `Câu ${stepIdx + 1}/${total}, từ bài ${step.from}`;
+  else $('stepCount').textContent = `Bước ${stepIdx + 1}/${total}`;
   $('progressFill').style.width = `${(stepIdx / total) * 100}%`;
   $('practice').hidden = finished;
   $('controls').hidden = finished;
@@ -714,17 +785,33 @@ function render() {
   let target = null;
   let lit = [];
   if (finished) {
+    const wrongText = wrongTotal ? `bạn bấm sai ${wrongTotal} lần` : 'bạn không bấm sai nốt nào';
     $('endText').textContent = lesson.end;
-    $('endStats').textContent = wrongTotal ? `Cả bài bạn bấm sai ${wrongTotal} lần.` : 'Cả bài bạn không bấm sai nốt nào.';
-    $('nextLesson').hidden = COURSE.indexOf(lesson) === COURSE.length - 1;
+    $('endStars').hidden = !!lesson.review;
+    $('again').hidden = !!lesson.review;
+    if (lesson.review) {
+      $('endStats').textContent = `Bạn ôn xong ${total} câu, ${wrongText}.`;
+      $('nextLesson').textContent = 'Học bài mới';
+      $('nextLesson').hidden = !COURSE.some(item => !finishedIds.includes(item.id));
+    } else {
+      const got = earnedStars();
+      const allowed = Math.floor(targetCount(lesson) / 19); // số lần trật tối đa mà vẫn đạt 95%
+      let tip = '';
+      if (skipped) tip = ' Bài có bước bỏ qua nên chỉ tính 1 sao.';
+      else if (got < 3) tip = ` Muốn đủ 3 sao thì cả bài ${allowed ? `trật không quá ${allowed} lần` : 'không trật lần nào'}.`;
+      $('endStars').replaceChildren(starRow(got));
+      $('endStats').textContent = `Cả bài ${wrongText}.${tip}`;
+      $('nextLesson').textContent = 'Bài tiếp theo';
+      $('nextLesson').hidden = COURSE.indexOf(lesson) === COURSE.length - 1;
+    }
   } else {
-    $('handTag').textContent = HAND_NAME[lesson.hand] || '';
+    $('handTag').textContent = HAND_NAME[step.hand] || '';
     $('say').textContent = step.text;
     $('demo').hidden = !step.seq || !!step.quiz;
     $('beats').hidden = !step.bpm;
 
     // Câu nhạc hiện bằng khuông nhạc (bài dạy đọc nốt) hoặc bằng dải tên nốt.
-    const onStaff = lesson.staff && step.seq;
+    const onStaff = step.staff && step.seq;
     $('staff').hidden = !onStaff;
     $('strip').hidden = !!onStaff;
     if (onStaff) {
@@ -750,13 +837,17 @@ function render() {
     else if (target && (!step.quiz || misses[pos] >= 2)) lit = target.midis;
   }
 
-  const fingers = { ...FINGERS[lesson.hand], ...(target && target.fingers) };
+  const fingers = { ...FINGERS[step && step.hand], ...(target && target.fingers) };
   for (const [midi, key] of keys) {
     const on = lit.includes(midi);
     key.classList.toggle('target', on);
     key.firstChild.textContent = (on && fingers[midi]) || '';
   }
 }
+
+// Bài học từ trước khi có chấm sao thì tính 1 sao.
+const starsOf = item => (finishedIds.includes(item.id) ? journal.stars[item.id] || 1 : 0);
+const starTotal = () => COURSE.reduce((sum, item) => sum + starsOf(item), 0);
 
 const keyName = midi => `${noteName(midi)} ${Math.floor(midi / 12) - 1}`;
 
@@ -767,6 +858,7 @@ function renderProfile() {
   $('goalText').textContent = done === total
     ? `Bạn học hết ${total} bài đang có rồi đó!`
     : `Bạn học được ${done} trên ${total} bài. Còn ${total - done} bài nữa là xong khoá.`;
+  $('starText').textContent = `Bạn có ${starTotal()} trên ${total * 3} sao. Đánh lại một bài cho ít trật hơn là được thêm sao.`;
   $('goalFill').style.width = `${(done / total) * 100}%`;
   $('chapterBars').replaceChildren(...[...new Set(LESSONS.map(item => item.chapter))].map(chapter => {
     const all = LESSONS.filter(item => item.chapter === chapter);
@@ -828,6 +920,18 @@ function renderProfile() {
 }
 
 function renderHome() {
+  // Bài tập hôm nay: ôn vài câu cũ rồi học bài mới
+  const plan = buildReview();
+  const next = COURSE.find(item => !finishedIds.includes(item.id));
+  if (!plan.steps.length) {
+    $('todayText').textContent = 'Bạn chưa học bài nào. Mình bắt đầu từ bài 1 nha.';
+    $('todayGo').textContent = 'Học bài 1';
+  } else {
+    const done = journal.daily === dayKey() ? 'Hôm nay bạn ôn rồi đó, muốn ôn thêm thì cứ bấm. ' : '';
+    const what = plan.weak ? `Ôn ${plan.steps.length} câu bạn từng vấp` : `Ôn ${plan.steps.length} bài cũ cho khỏi quên`;
+    $('todayText').textContent = `${done}${what}${next ? `, xong thì học bài mới: ${next.title}` : ''}.`;
+    $('todayGo').textContent = 'Bắt đầu ôn';
+  }
   const badges = achievements();
   $('jStreak').textContent = streak();
   $('jDone').textContent = `${COURSE.filter(item => finishedIds.includes(item.id)).length}/${COURSE.length}`;
@@ -846,7 +950,7 @@ function renderHome() {
     button.querySelector('.num').textContent = i + 1;
     button.querySelector('.title').textContent = item.title;
     button.querySelector('.blurb').textContent = item.blurb;
-    button.querySelector('.state').textContent = finishedIds.includes(item.id) ? 'Đã học' : '';
+    if (finishedIds.includes(item.id)) button.querySelector('.state').append(starRow(starsOf(item)));
     button.addEventListener('click', () => openLesson(i));
     row.append(button);
     rows.push(row);
@@ -908,8 +1012,16 @@ $('skip').addEventListener('click', () => {
   skipped = true;
   nextStep();
 });
-$('again').addEventListener('click', () => openLesson(COURSE.indexOf(lesson)));
-$('nextLesson').addEventListener('click', () => openLesson(COURSE.indexOf(lesson) + 1));
+$('again').addEventListener('click', () => startLesson(lesson));
+$('nextLesson').addEventListener('click', () => {
+  // Sau buổi ôn thì học bài chưa học đầu tiên; sau một bài thường thì học bài kế nó.
+  startLesson(lesson.review ? COURSE.find(item => !finishedIds.includes(item.id)) : COURSE[COURSE.indexOf(lesson) + 1]);
+});
+$('todayGo').addEventListener('click', () => {
+  const plan = buildReview();
+  if (!plan.steps.length) return openLesson(0);
+  startLesson({ id: 'on-tap', review: true, title: 'Bài tập hôm nay', steps: plan.steps, end: LINES['retry-ok'], endLine: 'retry-ok' });
+});
 for (const chip of document.querySelectorAll('.chip')) {
   chip.addEventListener('click', () => $('midiHelp').showModal());
 }

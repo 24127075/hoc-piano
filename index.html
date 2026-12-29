@@ -153,8 +153,29 @@ h1 {
 .num { color: var(--red); font: 400 1.7rem/1 var(--display); }
 .title { display: block; font-weight: 600; font-size: 1.0625rem; }
 .blurb { display: block; color: var(--ink-dim); font-size: .9375rem; }
-.state { padding: .15rem .5rem; background: var(--good); color: #fff; font-size: .8125rem; font-weight: 600; }
 .state:empty { display: none; }
+/* Sao: tô vàng số sao đạt được */
+.stars { display: inline-flex; gap: 2px; }
+.star { width: 1.15rem; height: 1.15rem; }
+.star path { fill: var(--card); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.star.on path { fill: var(--sun); }
+#endStars { margin: 0; }
+#endStars .star { width: 2.6rem; height: 2.6rem; }
+#starText { margin-top: .8rem; }
+/* Bài tập hôm nay: tấm bảng trắng bóng vàng, giống lời thầy trong bài học */
+#today {
+  justify-self: stretch;
+  margin-right: 6px;
+  display: grid;
+  gap: .7rem;
+  justify-items: start;
+  padding: 1rem 1.1rem 1.2rem;
+  border: var(--edge);
+  background: var(--card);
+  box-shadow: 5px 5px 0 var(--sun);
+}
+#today h2 { margin: 0; color: var(--blue); font: 400 1.25rem/1.2 var(--display); }
+#today p { margin: 0; max-width: 34em; font-weight: 500; }
 
 /* ----- Trang Hành trình ----- */
 .page { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; display: grid; gap: 1.9rem; }
@@ -403,6 +424,11 @@ dialog .row { margin-top: 1.25rem; }
     <h1>Học piano từ đầu</h1>
     <p class="lede">Chọn một bài, dựng máy lên giá nhạc rồi cứ làm theo lời thầy. Bấm trúng thì bài tự đi tiếp, bấm trật thì thầy chỉ lại.</p>
   </header>
+  <section id="today">
+    <h2>Bài tập hôm nay</h2>
+    <p id="todayText"></p>
+    <button id="todayGo" class="btn primary" type="button">Bắt đầu ôn</button>
+  </section>
   <button id="journey" type="button">
     <span class="fig"><b id="jStreak">0</b><span>ngày liền</span></span>
     <span class="fig"><b id="jDone">0</b><span>bài đã học</span></span>
@@ -423,6 +449,7 @@ dialog .row { margin-top: 1.25rem; }
       <h2>Mục tiêu</h2>
       <p id="goalText"></p>
       <div class="meter"><span id="goalFill"></span></div>
+      <p id="starText"></p>
       <ul id="chapterBars"></ul>
     </section>
     <section>
@@ -483,6 +510,7 @@ dialog .row { margin-top: 1.25rem; }
     </div>
     <div id="endPanel" hidden>
       <h2>Hoàn thành</h2>
+      <p id="endStars"></p>
       <p id="endText"></p>
       <p id="endStats"></p>
       <div class="row">
