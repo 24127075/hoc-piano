@@ -120,7 +120,6 @@ const LESSONS = [
   {
     id: 'phach',
     chapter: 'Giữ nhịp',
-    draft: true,
     title: 'Phách và nốt đen',
     blurb: 'Đánh theo máy gõ nhịp, mỗi tiếng gõ một nốt.',
     hand: 'R',
@@ -136,7 +135,6 @@ const LESSONS = [
   {
     id: 'not-dai',
     chapter: 'Giữ nhịp',
-    draft: true,
     title: 'Nốt trắng và nốt tròn',
     blurb: 'Nốt ngân hai phách, bốn phách, và giữ phím cho đủ.',
     hand: 'R',
@@ -152,7 +150,6 @@ const LESSONS = [
   {
     id: 'buom-vang-nhip',
     chapter: 'Giữ nhịp',
-    draft: true,
     title: 'Kìa con bướm vàng, đúng nhịp',
     blurb: 'Bài hát đã biết, giờ đánh theo máy gõ nhịp.',
     hand: 'R',
@@ -166,7 +163,6 @@ const LESSONS = [
   {
     id: 'hoan-ca-nhip',
     chapter: 'Giữ nhịp',
-    draft: true,
     title: 'Khúc hoan ca, đúng nhịp',
     blurb: 'Thêm nốt chấm dôi: một nốt dài đi với một nốt ngắn.',
     hand: 'R',
@@ -181,7 +177,6 @@ const LESSONS = [
   {
     id: 'khuong-nhac',
     chapter: 'Đọc khuông nhạc',
-    draft: true,
     title: 'Khuông nhạc và ba nốt đầu',
     blurb: 'Năm đường kẻ, và chỗ nằm của Đô, Rê, Mi.',
     hand: 'R',
@@ -198,7 +193,6 @@ const LESSONS = [
   {
     id: 'fa-sol',
     chapter: 'Đọc khuông nhạc',
-    draft: true,
     title: 'Nốt Fa và Sol',
     blurb: 'Khe thứ nhứt, đường kẻ thứ hai, và cái tên khoá Sol.',
     hand: 'R',
@@ -215,7 +209,6 @@ const LESSONS = [
   {
     id: 'hinh-not',
     chapter: 'Đọc khuông nhạc',
-    draft: true,
     title: 'Hình nốt đen, trắng, tròn',
     blurb: 'Nhìn hình nốt là biết ngân bao lâu.',
     hand: 'R',
@@ -231,7 +224,6 @@ const LESSONS = [
   {
     id: 'doc-bai-moi',
     chapter: 'Đọc khuông nhạc',
-    draft: true,
     title: 'Đọc một bài mới',
     blurb: 'Một bài dân ca Đức, đọc thẳng từ khuông nhạc.',
     hand: 'R',
@@ -247,7 +239,6 @@ const LESSONS = [
   {
     id: 'khoa-fa',
     chapter: 'Đọc khuông nhạc',
-    draft: true,
     title: 'Khoá Fa cho tay trái',
     blurb: 'Nốt trầm của tay trái viết trên một khuông khác.',
     hand: 'L',
@@ -263,7 +254,6 @@ const LESSONS = [
   {
     id: 'hai-tay',
     chapter: 'Hai tay và hợp âm',
-    draft: true,
     title: 'Hai tay cùng lúc',
     blurb: 'Hai bàn tay đánh chung một nốt, cách nhau một quãng tám.',
     hand: 'B',
@@ -278,7 +268,6 @@ const LESSONS = [
   {
     id: 'not-tram',
     chapter: 'Hai tay và hợp âm',
-    draft: true,
     title: 'Tay trái giữ nốt trầm',
     blurb: 'Tay phải đánh giai điệu, tay trái đệm một nốt ở dưới.',
     hand: 'B',
@@ -293,7 +282,6 @@ const LESSONS = [
   {
     id: 'hop-am-do',
     chapter: 'Hai tay và hợp âm',
-    draft: true,
     title: 'Hợp âm Đô',
     blurb: 'Ba nốt Đô, Mi, Sol bấm cùng lúc, mỗi tay một lần.',
     hand: 'B',
@@ -309,7 +297,6 @@ const LESSONS = [
   {
     id: 'hop-am-fa-sol',
     chapter: 'Hai tay và hợp âm',
-    draft: true,
     title: 'Hợp âm Fa và Sol bảy',
     blurb: 'Hai hợp âm nữa cho tay trái, đổi qua lại với hợp âm Đô.',
     hand: 'B',
@@ -324,7 +311,6 @@ const LESSONS = [
   {
     id: 'dem-cuu-con',
     chapter: 'Hai tay và hợp âm',
-    draft: true,
     title: 'Đệm cho Mary có chú cừu con',
     blurb: 'Tay phải đánh giai điệu, tay trái bấm hợp âm Đô và Sol bảy.',
     hand: 'B',
@@ -340,7 +326,6 @@ const LESSONS = [
   {
     id: 'dem-hoan-ca',
     chapter: 'Hai tay và hợp âm',
-    draft: true,
     title: 'Đệm cho Khúc hoan ca',
     blurb: 'Bài chót của chương: giai điệu Beethoven có hợp âm đệm.',
     hand: 'B',
