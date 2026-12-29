@@ -188,14 +188,129 @@ function dayKey(shift = 0) {
   d.setDate(d.getDate() + shift);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-const journal = { days: {}, notes: 0, right: 0, low: 0, high: 0, best: 0, clean: false, beat: false };
+// Số nốt đếm riêng theo từng máy (by[mã máy]) rồi cộng lại, nhờ vậy gộp sổ của hai máy không bao giờ đếm trùng.
+const journal = { days: {}, by: {}, low: 0, high: 0, best: 0, clean: false, beat: false };
+let deviceId = '';
 try {
   Object.assign(journal, JSON.parse(localStorage.getItem('piano.journal')));
+  deviceId = localStorage.getItem('piano.device') || '';
+  if (!deviceId) {
+    deviceId = Math.random().toString(36).slice(2, 10);
+    localStorage.setItem('piano.device', deviceId);
+  }
 } catch (e) { /* không có bộ nhớ: sổ chỉ sống trong lần mở này */ }
-function saveJournal() {
+deviceId = deviceId || 'tam';
+if (journal.notes && !journal.by[deviceId]) journal.by[deviceId] = { notes: journal.notes, right: journal.right }; // sổ kiểu cũ đếm chung một chỗ
+delete journal.notes;
+delete journal.right;
+const myCount = () => (journal.by[deviceId] = journal.by[deviceId] || { notes: 0, right: 0 });
+const totals = () => Object.values(journal.by).reduce(
+  (sum, count) => ({ notes: sum.notes + count.notes, right: sum.right + count.right }), { notes: 0, right: 0 });
+
+function storeLocal() {
   try {
+    localStorage.setItem('piano.done', JSON.stringify(finishedIds));
     localStorage.setItem('piano.journal', JSON.stringify(journal));
   } catch (e) { /* xem ghi chú ở trên */ }
+}
+function saveProgress() {
+  storeLocal();
+  if (syncCode) {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(sync, 3000); // gom vài lần lưu liền nhau thành một lần gửi
+  }
+}
+
+// ---------- Lưu chung giữa các máy ----------
+// Sổ tiến độ nằm trên Supabase, tra theo một mã đồng bộ 12 ký tự. Khoá dưới đây là khoá công khai:
+// nó chỉ gọi được hai hàm piano_load và piano_save, và hai hàm đó chỉ làm việc khi có đúng mã.
+const CLOUD = 'https://yuzaxcmcnwtqyhgyygiw.supabase.co/rest/v1/rpc/';
+const CLOUD_KEY = 'sb_publishable_5Eca7MgoDZ_DQ2uVUBcg_A_C_QprQtg';
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ I, L, O, 0, 1 cho khỏi đọc nhầm
+let syncCode = '';
+let syncNote = ''; // dòng trạng thái hiện ở trang Hành trình
+let syncTimer = 0;
+try {
+  syncCode = localStorage.getItem('piano.sync') || '';
+} catch (e) { /* không có bộ nhớ thì không nối máy được */ }
+const prettyCode = code => code.replace(/(.{4})(?=.)/g, '$1-');
+
+function setSyncCode(code) {
+  syncCode = code;
+  try {
+    if (code) localStorage.setItem('piano.sync', code);
+    else localStorage.removeItem('piano.sync');
+  } catch (e) { /* xem ghi chú ở trên */ }
+}
+
+async function cloud(name, body) {
+  const response = await fetch(CLOUD + name, {
+    method: 'POST',
+    headers: { apikey: CLOUD_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`cloud ${response.status}`);
+  return response.status === 204 ? null : response.json();
+}
+
+// Gộp sổ trên máy chủ vào sổ của máy này. Phép gộp chỉ lấy hợp và lấy số lớn hơn,
+// nên gộp bao nhiêu lần, theo thứ tự nào cũng ra cùng một kết quả.
+function mergeProgress(remote) {
+  for (const id of remote.done || []) if (!finishedIds.includes(id)) finishedIds.push(id);
+  const theirs = remote.journal || {};
+  for (const day in theirs.days) journal.days[day] = Math.max(journal.days[day] || 0, theirs.days[day]);
+  for (const device in theirs.by) {
+    const mine = journal.by[device] || { notes: 0, right: 0 };
+    journal.by[device] = {
+      notes: Math.max(mine.notes, theirs.by[device].notes),
+      right: Math.max(mine.right, theirs.by[device].right),
+    };
+  }
+  if (theirs.low && (!journal.low || theirs.low < journal.low)) journal.low = theirs.low;
+  journal.high = Math.max(journal.high, theirs.high || 0);
+  journal.clean = journal.clean || !!theirs.clean;
+  journal.beat = journal.beat || !!theirs.beat;
+  journal.best = Math.max(journal.best, theirs.best || 0, streak());
+}
+
+// Kéo sổ trên máy chủ về, gộp vào sổ máy này, rồi đẩy bản đã gộp lên lại.
+async function sync() {
+  if (!syncCode) return;
+  clearTimeout(syncTimer);
+  try {
+    const remote = await cloud('piano_load', { p_code: syncCode });
+    if (remote) mergeProgress(remote);
+    storeLocal();
+    await cloud('piano_save', { p_code: syncCode, p_data: { done: finishedIds, journal } });
+    syncNote = `Đã lưu chung lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}.`;
+  } catch (e) {
+    syncNote = 'Chưa lưu chung được, app sẽ thử lại sau. Tiến độ vẫn còn nguyên trên máy này.';
+  }
+  if (!$('home').hidden) renderHome();
+  if (!$('profile').hidden) renderProfile();
+}
+
+// Tạo mã mới cho máy này và đưa sổ hiện có lên máy chủ.
+async function createSyncCode() {
+  const picks = crypto.getRandomValues(new Uint8Array(12));
+  setSyncCode([...picks].map(n => CODE_LETTERS[n % CODE_LETTERS.length]).join(''));
+  await sync();
+}
+
+// Nối máy này với mã đã tạo trên máy khác. Trả về câu báo lỗi, hoặc chuỗi rỗng nếu nối được.
+async function joinSyncCode(typed) {
+  const code = typed.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z2-9]{12}$/.test(code)) return 'Mã gồm 12 chữ và số. Bạn coi lại mã trên máy kia rồi nhập lại nha.';
+  let found;
+  try {
+    found = await cloud('piano_load', { p_code: code });
+  } catch (e) {
+    return 'Chưa hỏi được máy chủ. Bạn kiểm tra mạng rồi thử lại.';
+  }
+  if (!found) return 'Không thấy mã này. Bạn coi lại mã trên máy kia rồi nhập lại nha.';
+  setSyncCode(code);
+  await sync();
+  return '';
 }
 
 // Số ngày tập liên tiếp. Hôm nay chưa tập thì chuỗi tính tới hôm qua, để còn kịp giữ.
@@ -210,14 +325,14 @@ function streak() {
 function logStep() {
   journal.days[dayKey()] = (journal.days[dayKey()] || 0) + 1;
   journal.best = Math.max(journal.best, streak());
-  saveJournal();
+  saveProgress();
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 function achievements() {
   const chapters = [...new Set(LESSONS.map(item => item.chapter))];
   return [
-    { stamp: 'Đô', title: 'Nốt đầu tiên', how: 'Bấm trúng một nốt trong bài học', got: journal.right >= 1 },
+    { stamp: 'Đô', title: 'Nốt đầu tiên', how: 'Bấm trúng một nốt trong bài học', got: totals().right >= 1 },
     { stamp: '1', title: 'Xong bài đầu', how: 'Học xong một bài', got: finishedIds.length >= 1 },
     { stamp: '0', title: 'Sạch bong', how: 'Xong một bài mà không trật nốt nào', got: journal.clean },
     ...chapters.map((chapter, i) => ({
@@ -230,8 +345,8 @@ function achievements() {
     { stamp: '3', title: 'Ba ngày liền', how: 'Tập 3 ngày liên tiếp', got: journal.best >= 3 },
     { stamp: '7', title: 'Một tuần liền', how: 'Tập 7 ngày liên tiếp', got: journal.best >= 7 },
     { stamp: '30', title: 'Một tháng liền', how: 'Tập 30 ngày liên tiếp', got: journal.best >= 30 },
-    { stamp: '100', title: 'Trăm nốt', how: 'Bấm trúng 100 nốt', got: journal.right >= 100 },
-    { stamp: '1000', title: 'Ngàn nốt', how: 'Bấm trúng 1000 nốt', got: journal.right >= 1000 },
+    { stamp: '100', title: 'Trăm nốt', how: 'Bấm trúng 100 nốt', got: totals().right >= 100 },
+    { stamp: '1000', title: 'Ngàn nốt', how: 'Bấm trúng 1000 nốt', got: totals().right >= 1000 },
   ];
 }
 
@@ -244,7 +359,8 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => {
   if (lesson && document.visibilityState === 'visible') keepAwake();
-  if (document.visibilityState === 'hidden') saveJournal();
+  if (document.visibilityState === 'hidden') storeLocal();
+  else sync(); // quay lại app: lấy tiến độ mới từ máy kia
 });
 
 // ---------- Buổi học ----------
@@ -289,7 +405,7 @@ function goHome() {
   stopDemo();
   stopCount();
   player.pause();
-  saveJournal();
+  saveProgress();
   if (wakeLock) wakeLock.release();
   $('lesson').hidden = true;
   $('home').hidden = false;
@@ -323,10 +439,7 @@ function nextStep() {
   stopCount();
   if (!finishedIds.includes(lesson.id)) finishedIds.push(lesson.id);
   if (!wrongTotal && !skipped) journal.clean = true;
-  saveJournal();
-  try {
-    localStorage.setItem('piano.done', JSON.stringify(finishedIds));
-  } catch (e) { /* xem ghi chú ở trên */ }
+  saveProgress();
   render();
   say(`${lesson.id}-end`);
 }
@@ -351,8 +464,8 @@ function handleNote(midi) {
   if (step.seq && !target) return flash(midi, 'press'); // đã đánh hết câu, đang chờ chấm nhịp
   const ok = step.pc ? step.pc.includes(midi % 12) : target.midis.includes(midi);
   flash(midi, ok ? 'good' : 'bad');
-  journal.notes++;
-  if (ok) journal.right++;
+  myCount().notes++;
+  if (ok) myCount().right++;
 
   if (!ok) {
     misses[pos]++;
@@ -697,8 +810,8 @@ function renderProfile() {
     ['Dải phím đã bấm', journal.low
       ? `${keyName(journal.low)} tới ${keyName(journal.high)}, ${journal.high - journal.low + 1} phím`
       : 'Chưa có. Nối đàn rồi bấm phím thấp nhứt và phím cao nhứt để app đếm số phím.'],
-    ['Số nốt đã bấm', String(journal.notes)],
-    ['Bấm trúng', journal.notes ? `${Math.round((journal.right / journal.notes) * 100)}%` : 'Chưa có'],
+    ['Số nốt đã bấm', String(totals().notes)],
+    ['Bấm trúng', totals().notes ? `${Math.round((totals().right / totals().notes) * 100)}%` : 'Chưa có'],
   ];
   $('piano').replaceChildren(...facts.flatMap(([name, value]) => {
     const dt = document.createElement('dt');
@@ -707,6 +820,11 @@ function renderProfile() {
     dd.textContent = value;
     return [dt, dd];
   }));
+
+  $('syncOn').hidden = !syncCode;
+  $('syncOffBox').hidden = !!syncCode;
+  $('syncShown').textContent = prettyCode(syncCode);
+  $('syncNote').textContent = syncNote;
 }
 
 function renderHome() {
@@ -740,6 +858,7 @@ function renderHome() {
 buildKeyboard();
 renderHome();
 connectMidi();
+sync();
 
 $('back').addEventListener('click', goHome);
 $('journey').addEventListener('click', () => {
@@ -747,6 +866,24 @@ $('journey').addEventListener('click', () => {
   $('profile').hidden = false;
   renderProfile();
   scrollTo(0, 0);
+  sync(); // lấy tiến độ mới nhất từ máy kia
+});
+$('syncNew').addEventListener('click', async () => {
+  $('syncNew').disabled = true;
+  await createSyncCode();
+  $('syncNew').disabled = false;
+  renderProfile();
+});
+$('syncJoin').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('syncError').textContent = 'Đang tìm mã...';
+  $('syncError').textContent = await joinSyncCode($('syncInput').value);
+  renderProfile();
+});
+$('syncOff').addEventListener('click', () => {
+  setSyncCode('');
+  syncNote = '';
+  renderProfile();
 });
 $('profileBack').addEventListener('click', () => {
   $('profile').hidden = true;
