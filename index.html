@@ -3,43 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffc62b">
 <title>Học piano từ đầu</title>
-<meta name="claude:search" content="Ứng dụng học piano cho người mới bắt đầu, bằng tiếng Việt. Người học chọn bài, nghe hướng dẫn bằng giọng nói, đánh trên đàn MIDI hoặc chạm phím trên màn hình, và được báo ngay nốt nào sai để đánh lại. Giao diện tối màu sơn đàn, bàn phím ngà nằm ở đáy màn hình. Piano tutor, piano lessons, luyện đàn.">
+<meta name="claude:search" content="Ứng dụng học piano cho người mới bắt đầu, bằng tiếng Việt. Người học chọn bài, nghe hướng dẫn bằng giọng nói, đánh trên đàn MIDI hoặc chạm phím trên màn hình, và được báo ngay nốt nào sai để đánh lại. Giao diện kiểu bảng hiệu vẽ tay Sài Gòn: nền kem, vàng, đỏ, xanh đậm, viền dày, bàn phím nằm ở đáy màn hình. Piano tutor, piano lessons, luyện đàn.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Bungee&family=Pacifico&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Bungee&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Music&text=%F0%9D%84%9E%F0%9D%84%A2&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Bố cục: lời thầy ở trên, bàn phím neo ở đáy màn hình, đúng chỗ cây đàn nằm trước mặt. */
-  --bg: #15110e;
-  --surface: #231d18;
-  --ink: #f4efe3;
-  --ink-dim: #b3a896;
-  --line: #f4efe326;
-  --accent: #e0a93f;
-  --on-accent: #15110e;
-  --felt: #8f1d2c;
-  --good: #63c283;
-  --bad: #f07a66;
-  --white-key: #f4efe3;
-  --white-key-shade: #e2d9c6;
-  --black-key: #15110e;
-  --black-key-shade: #231d18;
-  --key-edge: #b3a896;
-  --key-label: #15110e;
-  --display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  /* Bảng hiệu Sài Gòn: màu phẳng, viền dày, bóng cứng như chữ vẽ tay trên bảng hiệu.
+     Bố cục: lời thầy ở trên, bàn phím neo ở đáy màn hình, đúng chỗ cây đàn nằm trước mặt. */
+  --paper: #fff8e6;     /* nền */
+  --card: #ffffff;      /* thẻ, nút, phím trắng */
+  --ink: #1b1b3a;       /* chữ, viền, phím đen */
+  --ink-dim: #55557a;
+  --ink-soft: #3a3a66;
+  --sun: #ffc62b;       /* vàng bảng hiệu: thanh tiêu đề, nốt và phím đang chờ */
+  --red: #e5352b;       /* tiêu đề, nút chính, số ngón */
+  --blue: #1f3fa8;      /* bóng chữ, tên chương, dải nỉ */
+  --good: #0f7a55;
+  --good-soft: #bfeeda;
+  --bad: #c9241b;
+  --pressed: #c9c9dd;
+  --display: 'Bungee', 'Be Vietnam Pro', sans-serif;
   --body: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --radius: 8px;
-  color-scheme: dark;
+  --edge: 2.5px solid var(--ink);
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
   font: 400 1rem/1.5 var(--body);
   -webkit-text-size-adjust: 100%;
@@ -53,61 +50,82 @@ button {
   cursor: pointer;
   touch-action: manipulation;
 }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* Thứ gì bấm được thì có viền dày và bóng cứng; bấm xuống thì lún vào bóng. */
+.btn, #lessonList button {
+  border: var(--edge);
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: transform .06s, box-shadow .06s;
+}
+.btn:active, #lessonList button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn { padding: .6rem 1rem; box-shadow: 3px 3px 0 var(--ink); font-weight: 600; }
+.btn.primary { background: var(--red); color: #fff; }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: .5rem;
-  padding: .4rem .8rem;
-  border: 1px solid var(--line);
+  padding: .35rem .8rem;
+  border: 2px solid var(--ink);
   border-radius: 99px;
+  background: var(--card);
   font-size: .875rem;
-  color: var(--ink-dim);
+  font-weight: 600;
   text-align: left;
 }
 .chip::before {
   content: '';
   flex: none;
-  width: .55rem;
-  height: .55rem;
+  width: .6rem;
+  height: .6rem;
   border-radius: 50%;
-  border: 1.5px solid var(--ink-dim);
+  border: 2px solid var(--ink);
 }
-.chip.on { color: var(--ink); }
-.chip.on::before { background: var(--good); border-color: var(--good); }
-
-.btn {
-  padding: .6rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  font-weight: 500;
-}
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip.on::before { background: var(--good); }
 
 /* ----- Danh sách bài ----- */
 #home {
   max-width: 44rem;
   margin: 0 auto;
-  padding: 2.25rem 1.25rem 3rem;
+  padding: 1.5rem 1.25rem 3rem;
   display: grid;
   gap: 1.5rem;
   justify-items: start;
 }
-#home > header { justify-self: stretch; }
+.sign {
+  justify-self: stretch;
+  margin-right: 6px;
+  padding: 1.25rem 1.25rem 0;
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--blue);
+}
 h1 {
   margin: 0;
-  font: 600 clamp(2.3rem, 8vw, 3.5rem)/1.05 var(--display);
-  letter-spacing: -.01em;
+  color: var(--red);
+  font: 400 clamp(2rem, 8.5vw, 3.2rem)/1.05 var(--display);
+  text-shadow: 3px 3px 0 var(--blue);
   text-wrap: balance;
 }
-.lede { margin: .75rem 0 0; max-width: 34em; color: var(--ink-dim); }
+.lede { margin: .75rem 0 1.25rem; max-width: 34em; font-weight: 500; }
+/* Chân bảng hiệu là một hàng phím đàn. */
+.sign::after {
+  content: '';
+  display: block;
+  height: 16px;
+  margin: 0 -1.25rem;
+  border-top: 3px solid var(--ink);
+  background: repeating-linear-gradient(90deg, var(--card) 0 20px, var(--ink) 20px 22.5px);
+}
 #lessonList {
   justify-self: stretch;
   list-style: none;
-  margin: 0;
+  margin: 0 4px 0 0;
   padding: 0;
-  border-top: 1px solid var(--line);
+  display: grid;
+  gap: .8rem;
 }
 #lessonList button {
   width: 100%;
@@ -115,22 +133,15 @@ h1 {
   grid-template-columns: 2.5rem 1fr auto;
   gap: .75rem;
   align-items: baseline;
-  padding: 1rem .25rem;
-  border-bottom: 1px solid var(--line);
+  padding: .9rem 1rem;
   text-align: left;
 }
-#lessonList .chapter {
-  padding: 1.75rem .25rem .5rem;
-  border-bottom: 1px solid var(--line);
-  color: var(--accent);
-  font-size: .9375rem;
-  font-weight: 600;
-}
-#lessonList .chapter:first-child { padding-top: 1rem; }
-.num { font: 500 1.7rem/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+#lessonList .chapter { padding-top: .9rem; color: var(--blue); font: 400 1.25rem/1.2 var(--display); }
+#lessonList .chapter:first-child { padding-top: 0; }
+.num { color: var(--red); font: 400 1.7rem/1 var(--display); }
 .title { display: block; font-weight: 600; font-size: 1.0625rem; }
 .blurb { display: block; color: var(--ink-dim); font-size: .9375rem; }
-.state { color: var(--good); font-size: .8125rem; font-weight: 600; }
+.state { padding: .15rem .5rem; background: var(--good); color: #fff; font-size: .8125rem; font-weight: 600; }
 .state:empty { display: none; }
 
 /* ----- Màn hình học ----- */
@@ -139,22 +150,35 @@ h1 {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
 }
-.bar { display: flex; align-items: center; gap: .75rem; padding: .7rem 1rem; }
-#back { padding: .4rem .2rem; color: var(--ink-dim); font-weight: 500; white-space: nowrap; }
+.bar {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .6rem 1rem;
+  background: var(--sun);
+  border-bottom: 3px solid var(--ink);
+}
+#back { padding: .4rem .2rem; font-weight: 600; white-space: nowrap; }
 .where { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#lessonTitle { font: 600 1.0625rem/1.25 var(--display); }
-#stepCount { color: var(--ink-dim); font-size: .8125rem; font-variant-numeric: tabular-nums; }
-.progress { height: 3px; background: var(--line); }
-#progressFill { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+#lessonTitle { font: 400 1.0625rem/1.2 var(--display); }
+#stepCount { font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.progress { box-sizing: content-box; height: 8px; background: var(--card); border-bottom: 3px solid var(--ink); }
+#progressFill { display: block; height: 100%; background: var(--red); transition: width .3s; }
 
-.stage { overflow-y: auto; padding: 1.25rem 1rem; }
+.stage { overflow-y: auto; padding: 1.1rem 1rem; }
 #practice, #endPanel { display: grid; gap: 1rem; justify-items: start; }
-#handTag { margin: 0; color: var(--accent); font-size: .875rem; font-weight: 600; }
+#handTag { margin: 0; padding: .1rem .6rem; background: var(--blue); color: #fff; font-size: .875rem; font-weight: 600; }
 #handTag:empty { display: none; }
+/* Lời thầy nằm trên một tấm bảng trắng có bóng vàng. */
 #say {
-  margin: 0;
+  margin: 0 6px 6px 0;
   max-width: 30em;
-  font-size: clamp(1.25rem, 1rem + 1.5vw, 1.85rem);
+  padding: .9rem 1.1rem;
+  background: var(--card);
+  border: var(--edge);
+  box-shadow: 5px 5px 0 var(--sun);
+  font-size: clamp(1.2rem, 1rem + 1.4vw, 1.75rem);
+  font-weight: 500;
   line-height: 1.4;
 }
 #strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -163,70 +187,72 @@ h1 {
 #strip li {
   position: relative;
   min-width: calc(var(--beats) * 2.9rem);
-  padding: .4rem .55rem .65rem;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink-dim);
-  font-weight: 500;
+  padding: .35rem .55rem .6rem;
+  border: 2px solid var(--ink);
+  background: var(--card);
+  font-weight: 600;
 }
-#strip li.now { border-color: var(--accent); color: var(--ink); }
-#strip li.done { color: var(--good); }
+#strip li.now { background: var(--sun); }
+#strip li.done { background: var(--good-soft); }
 #strip li.miss::after {
   content: '';
   position: absolute;
   left: .55rem;
-  bottom: .3rem;
+  bottom: .25rem;
   width: 1.1rem;
   height: 3px;
-  border-radius: 2px;
   background: var(--bad);
 }
 
 /* Khuông nhạc: cuộn ngang, nốt đang chờ luôn ở giữa */
 #staff { max-width: 100%; overflow-x: auto; }
 .staff { display: block; }
-.staff .rule, .staff .bar { stroke: var(--ink-dim); stroke-width: 1; }
-.staff .clef { fill: var(--ink-dim); font: 54px 'Noto Music', 'Apple Symbols', 'Segoe UI Symbol', serif; }
+.staff .rule, .staff .bar { stroke: var(--ink); stroke-width: 1; }
+.staff .clef { fill: var(--blue); font: 54px 'Noto Music', 'Apple Symbols', 'Segoe UI Symbol', serif; }
 .staff .note { --pen: var(--ink); }
 .staff .note.done { --pen: var(--good); }
-.staff .note.now { --pen: var(--accent); }
+.staff .note.now { --pen: var(--red); }
 .staff .head { fill: var(--pen); }
 .staff .head.hollow { fill: none; stroke: var(--pen); stroke-width: 1.7; }
 .staff .stem, .staff .ledger { stroke: var(--pen); stroke-width: 1.3; }
 .staff .flag { fill: none; stroke: var(--pen); stroke-width: 1.8; }
 .staff .dot { fill: var(--pen); }
-.staff .name { fill: var(--pen); font: 500 11px var(--body); text-anchor: middle; }
-.staff .missmark { stroke: none; stroke-width: 3; stroke-linecap: round; }
+.staff .name { fill: var(--pen); font: 600 11px var(--body); text-anchor: middle; }
+.staff .missmark { stroke: none; stroke-width: 3; }
 .staff .note.miss .missmark { stroke: var(--bad); }
 
 /* Đèn nhịp: 4 chấm, chấm của phách hiện tại sáng lên */
-#beats { margin: 0; display: flex; align-items: center; gap: .5rem; color: var(--ink-dim); font-size: .875rem; font-weight: 500; }
+#beats { margin: 0; display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 600; }
 #beatLabel { min-width: 9.5em; }
-#beats i { width: .8rem; height: .8rem; border-radius: 50%; border: 1.5px solid var(--ink-dim); }
-#beats i.on { background: var(--accent); border-color: var(--accent); }
+#beats i { width: .9rem; height: .9rem; border-radius: 50%; border: 2px solid var(--ink); background: var(--card); }
+#beats i.on { background: var(--red); }
 
-#feedback { margin: 0; min-height: 1.5em; max-width: 34em; font-weight: 500; }
+#feedback { margin: 0; min-height: 1.5em; max-width: 34em; font-weight: 600; }
 #feedback.bad { color: var(--bad); }
 #feedback.good { color: var(--good); }
 
-#endPanel h2 { margin: 0; font: 600 clamp(1.8rem, 6vw, 2.6rem)/1.1 var(--display); }
+#endPanel h2 {
+  margin: 0;
+  color: var(--red);
+  font: 400 clamp(1.8rem, 7vw, 2.6rem)/1.1 var(--display);
+  text-shadow: 3px 3px 0 var(--blue);
+}
 #endPanel p { margin: 0; max-width: 30em; }
-#endText { font-size: 1.25rem; }
+#endText { font-size: 1.2rem; font-weight: 500; }
 #endStats { color: var(--ink-dim); }
-.row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; padding: 0 4px 4px 0; }
 
-#controls { display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem 1rem .9rem; }
+#controls { display: flex; flex-wrap: wrap; gap: .6rem; padding: .25rem 1rem 1rem; }
 
 /* ----- Bàn phím: dải nỉ nằm sau hàng phím như trên đàn thật ----- */
-.felt { height: 7px; background: var(--felt); }
+.felt { box-sizing: content-box; height: 10px; background: var(--blue); border-block: 3px solid var(--ink); }
 .kb {
   --w: calc(100% / 16);
   --bw: calc(var(--w) * .6);
   position: relative;
   display: flex;
   height: clamp(130px, 32vh, 280px);
-  background: var(--black-key);
+  background: var(--ink);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -240,35 +266,29 @@ h1 {
   border-radius: 0 0 5px 5px;
   transition: background-color .12s;
 }
-.white {
-  flex: 1;
-  min-width: 0;
-  background: var(--white-key) linear-gradient(var(--white-key), var(--white-key-shade));
-  box-shadow: inset -1px 0 0 var(--key-edge);
-  color: var(--key-label);
-}
+.white { flex: 1; min-width: 0; background: var(--card); box-shadow: inset -2px 0 0 var(--ink); }
 .black {
   position: absolute;
   top: 0;
   z-index: 1;
   width: var(--bw);
   height: 60%;
-  background: var(--black-key);
-  box-shadow: inset 0 -5px 0 var(--black-key-shade);
+  background: var(--ink);
+  box-shadow: inset 0 -6px 0 var(--ink-soft);
 }
-.key.target { background: var(--accent); }
-.key.press { background: var(--key-edge); }
+.key.target { background: var(--sun); }
+.key.press { background: var(--pressed); }
 .key.good { background: var(--good); }
 .key.bad { background: var(--bad); }
 .lab { font-size: .7rem; font-weight: 600; opacity: 0; }
-.c .lab, .target .lab { opacity: .8; }
-.middle .lab { text-decoration: underline; text-decoration-color: var(--felt); text-decoration-thickness: 3px; text-underline-offset: 3px; }
+.c .lab, .target .lab { opacity: 1; }
+.middle .lab { text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 3px; text-underline-offset: 3px; }
 .finger {
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 50%;
-  background: var(--on-accent);
-  color: var(--accent);
+  background: var(--red);
+  color: #fff;
   font: 600 .95rem/1.5rem var(--body);
   text-align: center;
 }
@@ -277,135 +297,27 @@ h1 {
 dialog {
   max-width: min(32rem, calc(100% - 2rem));
   padding: 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 3px solid var(--ink);
+  background: var(--card);
   color: var(--ink);
+  box-shadow: 6px 6px 0 var(--blue);
 }
-dialog::backdrop { background: #000a; }
-dialog h2 { margin: 0 0 .75rem; font: 600 1.4rem/1.2 var(--display); }
-dialog h3 { margin: 1rem 0 .25rem; font-size: .9375rem; color: var(--accent); }
-dialog p { margin: 0; color: var(--ink-dim); }
+dialog::backdrop { background: #1b1b3a99; }
+dialog h2 { margin: 0 0 .75rem; color: var(--red); font: 400 1.3rem/1.2 var(--display); }
+dialog h3 { margin: 1rem 0 .25rem; color: var(--blue); font-size: .9375rem; }
+dialog p { margin: 0; }
 dialog .row { margin-top: 1.25rem; }
-
-/* ===== Ba mẫu giao diện để chọn (tạm thời; chọn xong sẽ chỉ giữ một) ===== */
-
-/* --- Mẫu 1: Bảng hiệu Sài Gòn. Màu phẳng, viền dày, bóng cứng như chữ vẽ tay trên bảng hiệu. --- */
-:root[data-look="1"] {
-  --bg: #fff8e6; --surface: #fff; --ink: #1b1b3a; --ink-dim: #55557a; --line: #1b1b3a;
-  --accent: #e5352b; --on-accent: #fff; --felt: #1f3fa8; --good: #0f7a55; --bad: #c9241b;
-  --white-key: #fff; --white-key-shade: #f4efe0; --black-key: #1b1b3a; --black-key-shade: #3a3a66; --key-edge: #1b1b3a; --key-label: #1b1b3a;
-  --display: 'Bungee', 'Be Vietnam Pro', sans-serif; --radius: 4px; --sun: #ffc62b; --blue: #1f3fa8;
-  color-scheme: light;
-}
-[data-look="1"] #home > header { padding: 1.25rem 1.25rem 1.4rem; background: var(--sun); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--blue); }
-[data-look="1"] h1 { color: var(--accent); font-weight: 400; letter-spacing: 0; text-shadow: 3px 3px 0 var(--blue); font-size: clamp(2rem, 8.5vw, 3.2rem); }
-[data-look="1"] .lede { color: var(--ink); font-weight: 500; }
-[data-look="1"] .chip { border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font-weight: 600; }
-[data-look="1"] #lessonList { border: 0; display: grid; gap: .8rem; }
-[data-look="1"] #lessonList button { padding: .9rem 1rem; border: 2.5px solid var(--ink); background: var(--surface); box-shadow: 4px 4px 0 var(--ink); }
-[data-look="1"] #lessonList .chapter { padding: 1.1rem 0 0; border: 0; color: var(--blue); font: 400 1.25rem/1.2 var(--display); }
-[data-look="1"] .num, [data-look="1"] #lessonTitle { font-weight: 400; }
-[data-look="1"] .state { padding: .15rem .5rem; background: var(--good); color: #fff; }
-[data-look="1"] .btn { border: 2.5px solid var(--ink); background: var(--surface); box-shadow: 3px 3px 0 var(--ink); font-weight: 600; }
-[data-look="1"] .btn.primary { background: var(--accent); }
-[data-look="1"] .bar { background: var(--sun); border-bottom: 3px solid var(--ink); }
-[data-look="1"] #back { color: var(--ink); font-weight: 600; }
-[data-look="1"] #stepCount { color: var(--ink); }
-[data-look="1"] .progress { height: 8px; background: var(--surface); border-bottom: 3px solid var(--ink); box-sizing: content-box; }
-[data-look="1"] #handTag { padding: .1rem .6rem; background: var(--blue); color: #fff; }
-[data-look="1"] #say { padding: 1rem 1.1rem; background: var(--surface); border: 2.5px solid var(--ink); box-shadow: 5px 5px 0 var(--sun); font-weight: 500; }
-[data-look="1"] #strip li { border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font-weight: 600; }
-[data-look="1"] #strip li.now { background: var(--sun); }
-[data-look="1"] #strip li.done { background: #bfeeda; color: var(--ink); }
-[data-look="1"] .staff .rule, [data-look="1"] .staff .bar { stroke: var(--ink); }
-[data-look="1"] .staff .clef { fill: var(--blue); }
-[data-look="1"] .staff .note.now { --pen: var(--accent); }
-[data-look="1"] #beats i { border: 2px solid var(--ink); }
-[data-look="1"] .felt { height: 10px; border-block: 3px solid var(--ink); box-sizing: content-box; }
-[data-look="1"] .white { box-shadow: inset -2px 0 0 var(--ink); }
-[data-look="1"] .key.target { background: var(--sun); }
-[data-look="1"] .finger { background: var(--accent); color: #fff; }
-
-/* --- Mẫu 2: Phím màu. Nền sáng, bo tròn, và mỗi nốt một màu riêng ở mọi nơi nốt đó xuất hiện. --- */
-:root[data-look="2"] {
-  --bg: #f3f5fb; --surface: #fff; --ink: #1c2240; --ink-dim: #69708f; --line: #1c22401f;
-  --accent: #3a4bd0; --on-accent: #fff; --felt: #3a4bd0; --good: #17935a; --bad: #dc3f45;
-  --white-key: #fff; --white-key-shade: #eef0f8; --black-key: #1c2240; --black-key-shade: #323b6b; --key-edge: #cdd2e4; --key-label: #1c2240;
-  --display: 'Baloo 2', 'Be Vietnam Pro', sans-serif; --radius: 99px;
-  color-scheme: light;
-}
-[data-look="2"] [data-pc="0"] { --note: #e0464b; --note-soft: #fde6e7; }
-[data-look="2"] [data-pc="2"] { --note: #e9801c; --note-soft: #fdecd9; }
-[data-look="2"] [data-pc="4"] { --note: #c79600; --note-soft: #fbf1cc; }
-[data-look="2"] [data-pc="5"] { --note: #1f9e5f; --note-soft: #daf3e6; }
-[data-look="2"] [data-pc="7"] { --note: #2b7be6; --note-soft: #dceafd; }
-[data-look="2"] [data-pc="9"] { --note: #7556f0; --note-soft: #e8e2fd; }
-[data-look="2"] [data-pc="11"] { --note: #cf3d98; --note-soft: #fbe1f1; }
-[data-look="2"] h1 { font-weight: 700; letter-spacing: 0; }
-[data-look="2"] .chip { background: var(--surface); }
-[data-look="2"] #lessonList { border: 0; display: grid; gap: .6rem; }
-[data-look="2"] #lessonList button { align-items: center; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
-[data-look="2"] #lessonList .chapter { padding: 1.1rem .25rem 0; border: 0; color: var(--ink); font: 700 1.3rem/1.2 var(--display); }
-[data-look="2"] .num { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--tone, var(--accent)); color: #fff; font: 700 1.15rem/1 var(--display); }
-[data-look="2"] [data-chapter="0"] { --tone: #e0464b; }
-[data-look="2"] [data-chapter="1"] { --tone: #e9801c; }
-[data-look="2"] [data-chapter="2"] { --tone: #1f9e5f; }
-[data-look="2"] [data-chapter="3"] { --tone: #2b7be6; }
-[data-look="2"] .state { padding: .2rem .6rem; border-radius: 99px; background: #daf3e6; }
-[data-look="2"] .btn { background: var(--surface); font-weight: 600; }
-[data-look="2"] .btn.primary { background: var(--accent); }
-[data-look="2"] #lessonTitle { font-weight: 700; font-size: 1.15rem; }
-[data-look="2"] .progress { height: 6px; margin: 0 1rem; border-radius: 99px; overflow: hidden; }
-[data-look="2"] #handTag { padding: .15rem .7rem; border-radius: 99px; background: #e4e8fb; color: var(--accent); }
-[data-look="2"] #say { padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: 22px 22px 22px 6px; background: var(--surface); }
-[data-look="2"] #strip li { border-radius: 14px; border: 2px solid transparent; background: var(--note-soft, var(--surface)); color: var(--note, var(--ink)); font-weight: 700; }
-[data-look="2"] #strip li.now { background: var(--note, var(--accent)); color: #fff; }
-[data-look="2"] #strip li.done { opacity: .45; }
-[data-look="2"] .staff .note { --pen: var(--note, var(--ink)); }
-[data-look="2"] .staff .note.done { opacity: .4; }
-[data-look="2"] .staff .note.now .name { font-weight: 700; font-size: 13px; }
-[data-look="2"] .felt { height: 6px; background: linear-gradient(90deg, #e0464b, #e9801c, #c79600, #1f9e5f, #2b7be6, #7556f0, #cf3d98); }
-[data-look="2"] .white .lab { opacity: 1; color: var(--note); }
-[data-look="2"] .key.target { background: var(--note, var(--accent)); }
-[data-look="2"] .key.target .lab { color: #fff; }
-[data-look="2"] .finger { background: #fff; color: var(--note, var(--accent)); }
-[data-look="2"] .middle .lab { text-decoration: none; }
-
-/* --- Mẫu 3: Phòng trà. Nền tối xanh cổ vịt, bảng tên bằng đèn neon, ánh đèn rọi từ trên xuống. --- */
-:root[data-look="3"] {
-  --bg: #0e2226; --surface: #173439; --ink: #f5efe0; --ink-dim: #a2b9b6; --line: #f5efe026;
-  --accent: #ff5aa0; --on-accent: #0e2226; --felt: #ff5aa0; --good: #62e6ac; --bad: #ff8d77;
-  --white-key: #f8f2e4; --white-key-shade: #e0d6c0; --black-key: #091719; --black-key-shade: #173439; --key-edge: #a2b9b6; --key-label: #0e2226;
-  --display: 'Pacifico', 'Be Vietnam Pro', cursive; --radius: 99px; --mint: #5ce6d8;
-  color-scheme: dark;
-}
-[data-look="3"] body { background: radial-gradient(130% 55% at 50% 0%, #1f5157 0%, var(--bg) 62%) fixed; }
-[data-look="3"] h1 { font-weight: 400; letter-spacing: 0; line-height: 1.25; color: #fff; text-shadow: 0 0 5px #fff, 0 0 14px var(--accent), 0 0 34px var(--accent), 0 0 70px #ff5aa099; }
-[data-look="3"] #lessonList { border: 0; display: grid; gap: .55rem; }
-[data-look="3"] #lessonList button { padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 16px; background: #17343999; }
-[data-look="3"] #lessonList .chapter { padding: 1.2rem .25rem 0; border: 0; color: var(--mint); font: 400 1.35rem/1.3 var(--display); text-shadow: 0 0 12px #5ce6d899; }
-[data-look="3"] .num { color: var(--mint); font: 600 1.4rem/1 var(--body); text-shadow: 0 0 10px #5ce6d8aa; }
-[data-look="3"] #lessonTitle { font: 600 1.0625rem/1.25 var(--body); }
-[data-look="3"] .btn { border: 1.5px solid var(--mint); color: var(--mint); }
-[data-look="3"] .btn.primary { color: var(--on-accent); box-shadow: 0 0 18px #ff5aa099; }
-[data-look="3"] #handTag { color: var(--mint); }
-[data-look="3"] #strip li { border-radius: 10px; }
-[data-look="3"] #strip li.now { box-shadow: 0 0 12px #ff5aa099; }
-[data-look="3"] #endPanel h2 { font-weight: 400; color: #fff; text-shadow: 0 0 5px #fff, 0 0 16px var(--accent), 0 0 40px var(--accent); }
-[data-look="3"] .felt { box-shadow: 0 0 18px var(--accent); position: relative; z-index: 2; }
-[data-look="3"] .key.target { background: #ff8fc0; box-shadow: 0 0 26px var(--accent); z-index: 1; }
 
 /* Điện thoại xoay ngang: màn hình thấp, thu gọn để lời hướng dẫn không bị che. */
 @media (max-height: 500px) {
-  .bar { padding: .35rem 1rem; }
+  .bar { padding: .3rem 1rem; }
   .where { flex-direction: row; align-items: baseline; gap: .6rem; }
   .stage { padding: .6rem 1rem; }
   #practice { gap: .45rem; }
-  #say { font-size: 1.05rem; line-height: 1.35; max-width: none; }
-  #strip li { padding: .2rem .5rem .45rem; }
-  #controls { padding: .1rem 1rem .5rem; }
-  #controls .btn { padding: .3rem .75rem; font-size: .875rem; }
+  #say { padding: .45rem .8rem; font-size: 1.05rem; line-height: 1.35; max-width: none; }
+  #strip li { padding: .15rem .5rem .4rem; }
+  #controls { padding: .1rem 1rem .6rem; }
+  #controls .btn { padding: .25rem .75rem; font-size: .875rem; }
   .kb { height: 30vh; }
 }
 
@@ -417,9 +329,9 @@ dialog .row { margin-top: 1.25rem; }
 <body>
 
 <main id="home">
-  <header>
+  <header class="sign">
     <h1>Học piano từ đầu</h1>
-    <p class="lede">Chọn một bài, đặt máy lên giá nhạc rồi làm theo lời hướng dẫn. Bạn chỉ cần đánh đàn: bấm đúng thì bài tự đi tiếp, bấm sai sẽ được chỉ lại.</p>
+    <p class="lede">Chọn một bài, dựng máy lên giá nhạc rồi cứ làm theo lời thầy. Bấm trúng thì bài tự đi tiếp, bấm trật thì thầy chỉ lại.</p>
   </header>
   <button class="chip" type="button">Đang tìm đàn</button>
   <ol id="lessonList"></ol>

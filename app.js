@@ -33,6 +33,8 @@ function parseNotes(text) {
 for (const lesson of LESSONS) {
   for (const step of lesson.steps) if (step.notes) step.seq = parseNotes(step.notes);
 }
+// Bài còn là bản nháp (chưa thu âm) chỉ hiện khi mở trang với đuôi #nhap.
+const COURSE = location.hash === '#nhap' ? LESSONS : LESSONS.filter(lesson => !lesson.draft);
 
 // ---------- Giọng nói: phát tệp thu sẵn audio/<mã>.mp3 ----------
 // Dùng một phần tử audio duy nhất: lần phát đầu nằm trong cú chạm chọn bài, nhờ vậy
@@ -100,7 +102,6 @@ function buildKeyboard() {
     key.className = isBlack(midi) ? 'key black' : 'key white';
     if (midi % 12 === 0) key.classList.add('c');
     if (midi === 60) key.classList.add('middle');
-    key.dataset.pc = midi % 12;
     key.tabIndex = -1; // phím chỉ nhận chạm, không nằm trong thứ tự Tab
     key.setAttribute('aria-label', midi === 60 ? 'Đô giữa' : noteName(midi));
     key.innerHTML = '<span class="finger"></span><span class="lab"></span>';
@@ -203,7 +204,7 @@ const later = action => {
 };
 
 function openLesson(index) {
-  lesson = LESSONS[index];
+  lesson = COURSE[index];
   stepIdx = 0;
   wrongTotal = 0;
   $('home').hidden = true;
@@ -471,7 +472,7 @@ function drawStaff(step) {
 
   step.seq.forEach((note, i) => {
     const y = 80 - (degree(note.midis[0]) - bottom) * 5;
-    const group = svg('g', { class: `note ${noteState(i)}`, 'data-pc': note.midis[0] % 12 });
+    const group = svg('g', { class: `note ${noteState(i)}` });
     if (i === pos) nowX = x;
     for (let line = 90; line <= y; line += 10) group.append(svg('line', { class: 'ledger', x1: x - 10, x2: x + 10, y1: line, y2: line }));
     for (let line = 30; line >= y; line -= 10) group.append(svg('line', { class: 'ledger', x1: x - 10, x2: x + 10, y1: line, y2: line }));
@@ -524,7 +525,7 @@ function render() {
   if (finished) {
     $('endText').textContent = lesson.end;
     $('endStats').textContent = wrongTotal ? `Cả bài bạn bấm sai ${wrongTotal} lần.` : 'Cả bài bạn không bấm sai nốt nào.';
-    $('nextLesson').hidden = LESSONS.indexOf(lesson) === LESSONS.length - 1;
+    $('nextLesson').hidden = COURSE.indexOf(lesson) === COURSE.length - 1;
   } else {
     $('handTag').textContent = HAND_NAME[lesson.hand] || '';
     $('say').textContent = step.text;
@@ -545,7 +546,6 @@ function render() {
         chip.textContent = note.midis.map(noteName).join(' · ');
         chip.style.setProperty('--beats', note.beats);
         chip.className = noteState(i);
-        if (note.midis.length === 1) chip.dataset.pc = note.midis[0] % 12;
         return chip;
       }));
       // Câu dài có thể tràn khung: luôn giữ nốt đang chờ trong tầm nhìn, vì tay người học đang ở trên đàn.
@@ -569,17 +569,14 @@ function render() {
 
 function renderHome() {
   const rows = [];
-  let chapter = -1;
-  LESSONS.forEach((item, i) => {
-    if (i === 0 || item.chapter !== LESSONS[i - 1].chapter) {
-      chapter++;
+  COURSE.forEach((item, i) => {
+    if (i === 0 || item.chapter !== COURSE[i - 1].chapter) {
       const heading = document.createElement('li');
       heading.className = 'chapter';
       heading.textContent = item.chapter;
       rows.push(heading);
     }
     const row = document.createElement('li');
-    row.dataset.chapter = chapter;
     const button = document.createElement('button');
     button.innerHTML = '<span class="num"></span><span class="what"><span class="title"></span><span class="blurb"></span></span><span class="state"></span>';
     button.querySelector('.num').textContent = i + 1;
@@ -614,8 +611,8 @@ $('demo').addEventListener('click', () => {
   playDemo();
 });
 $('skip').addEventListener('click', nextStep);
-$('again').addEventListener('click', () => openLesson(LESSONS.indexOf(lesson)));
-$('nextLesson').addEventListener('click', () => openLesson(LESSONS.indexOf(lesson) + 1));
+$('again').addEventListener('click', () => openLesson(COURSE.indexOf(lesson)));
+$('nextLesson').addEventListener('click', () => openLesson(COURSE.indexOf(lesson) + 1));
 for (const chip of document.querySelectorAll('.chip')) {
   chip.addEventListener('click', () => $('midiHelp').showModal());
 }
