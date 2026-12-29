@@ -9,7 +9,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Bungee&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Music&text=%F0%9D%84%9E%F0%9D%84%A2&display=swap" rel="stylesheet">
 <style>
 :root {
   /* Bảng hiệu Sài Gòn: màu phẳng, viền dày, bóng cứng như chữ vẽ tay trên bảng hiệu.
@@ -53,13 +52,13 @@ button {
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
 /* Thứ gì bấm được thì có viền dày và bóng cứng; bấm xuống thì lún vào bóng. */
-.btn, #lessonList button {
+.btn, #lessonList button, #journey {
   border: var(--edge);
   background: var(--card);
   box-shadow: 4px 4px 0 var(--ink);
   transition: transform .06s, box-shadow .06s;
 }
-.btn:active, #lessonList button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn:active, #lessonList button:active, #journey:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
 .btn { padding: .6rem 1rem; box-shadow: 3px 3px 0 var(--ink); font-weight: 600; }
 .btn.primary { background: var(--red); color: #fff; }
 
@@ -119,6 +118,19 @@ h1 {
   border-top: 3px solid var(--ink);
   background: repeating-linear-gradient(90deg, var(--card) 0 20px, var(--ink) 20px 22.5px);
 }
+/* Thẻ hành trình: ba con số, bấm vào để xem chi tiết */
+#journey {
+  justify-self: stretch;
+  margin-right: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .6rem .75rem;
+  padding: .9rem 1rem;
+  text-align: left;
+}
+.fig b { display: block; color: var(--red); font: 400 1.6rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.fig span { color: var(--ink-dim); font-size: .8125rem; font-weight: 500; }
+#journey .more { grid-column: 1 / -1; padding-top: .55rem; border-top: 2px solid var(--ink); font-weight: 600; }
 #lessonList {
   justify-self: stretch;
   list-style: none;
@@ -144,6 +156,44 @@ h1 {
 .state { padding: .15rem .5rem; background: var(--good); color: #fff; font-size: .8125rem; font-weight: 600; }
 .state:empty { display: none; }
 
+/* ----- Trang Hành trình ----- */
+.page { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; display: grid; gap: 1.9rem; }
+.page h2 { margin: 0 0 .6rem; color: var(--blue); font: 400 1.25rem/1.2 var(--display); }
+.page p { margin: 0 0 .8rem; max-width: 34em; }
+.meter { height: 18px; border: var(--edge); background: var(--card); }
+.meter span { display: block; height: 100%; background: var(--red); }
+#chapterBars { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; gap: .7rem; }
+#chapterBars li { display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; align-items: baseline; font-weight: 500; }
+#chapterBars .count { color: var(--ink-dim); font-size: .875rem; font-variant-numeric: tabular-nums; }
+#chapterBars .meter { grid-column: 1 / -1; height: 10px; border-width: 2px; }
+#chapterBars .meter span { background: var(--sun); }
+#week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; max-width: 22rem; }
+#week li { display: grid; justify-items: center; gap: .3rem; font-size: .8125rem; font-weight: 600; }
+#week li::before { content: ''; width: 100%; aspect-ratio: 1; border: var(--edge); background: var(--card); }
+#week li.on::before { background: var(--sun); }
+#week li.today { color: var(--red); }
+#badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+#badges li { display: grid; grid-template-columns: auto 1fr; gap: .1rem .8rem; align-items: center; }
+/* Thành tựu là một con dấu: chưa đạt thì viền đứt, đạt rồi thì đóng dấu vàng hơi nghiêng. */
+.stamp {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2.5px dashed var(--ink-dim);
+  border-radius: 50%;
+  color: var(--ink-dim);
+  font: 400 1.05rem/1 var(--display);
+}
+.stamp.long { font-size: .72rem; }
+.got .stamp { border: var(--edge); background: var(--sun); color: var(--red); box-shadow: 3px 3px 0 var(--blue); transform: rotate(-8deg); }
+#badges b { align-self: end; font-weight: 600; }
+#badges small { align-self: start; color: var(--ink-dim); font-size: .8125rem; }
+#piano { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .45rem 1rem; }
+#piano dt { font-weight: 600; }
+#piano dd { margin: 0; }
+
 /* ----- Màn hình học ----- */
 #lesson {
   height: 100%;
@@ -158,9 +208,9 @@ h1 {
   background: var(--sun);
   border-bottom: 3px solid var(--ink);
 }
-#back { padding: .4rem .2rem; font-weight: 600; white-space: nowrap; }
+#back, #profileBack { padding: .4rem .2rem; font-weight: 600; white-space: nowrap; }
 .where { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#lessonTitle { font: 400 1.0625rem/1.2 var(--display); }
+#lessonTitle, .barTitle { font: 400 1.0625rem/1.2 var(--display); }
 #stepCount { font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .progress { box-sizing: content-box; height: 8px; background: var(--card); border-bottom: 3px solid var(--ink); }
 #progressFill { display: block; height: 100%; background: var(--red); transition: width .3s; }
@@ -208,7 +258,8 @@ h1 {
 #staff { max-width: 100%; overflow-x: auto; }
 .staff { display: block; }
 .staff .rule, .staff .bar { stroke: var(--ink); stroke-width: 1; }
-.staff .clef { fill: var(--blue); font: 54px 'Noto Music', 'Apple Symbols', 'Segoe UI Symbol', serif; }
+.staff .clef { fill: var(--blue); }
+.staff .meter { fill: var(--ink); font: 700 25px Georgia, 'Times New Roman', serif; text-anchor: middle; }
 .staff .note { --pen: var(--ink); }
 .staff .note.done { --pen: var(--good); }
 .staff .note.now { --pen: var(--red); }
@@ -333,8 +384,42 @@ dialog .row { margin-top: 1.25rem; }
     <h1>Học piano từ đầu</h1>
     <p class="lede">Chọn một bài, dựng máy lên giá nhạc rồi cứ làm theo lời thầy. Bấm trúng thì bài tự đi tiếp, bấm trật thì thầy chỉ lại.</p>
   </header>
+  <button id="journey" type="button">
+    <span class="fig"><b id="jStreak">0</b><span>ngày liền</span></span>
+    <span class="fig"><b id="jDone">0</b><span>bài đã học</span></span>
+    <span class="fig"><b id="jBadges">0</b><span>thành tựu</span></span>
+    <span class="more">Xem hành trình của bạn</span>
+  </button>
   <button class="chip" type="button">Đang tìm đàn</button>
   <ol id="lessonList"></ol>
+</main>
+
+<main id="profile" hidden>
+  <header class="bar">
+    <button id="profileBack" type="button">‹ Các bài</button>
+    <div class="where"><span class="barTitle">Hành trình</span></div>
+  </header>
+  <div class="page">
+    <section>
+      <h2>Mục tiêu</h2>
+      <p id="goalText"></p>
+      <div class="meter"><span id="goalFill"></span></div>
+      <ul id="chapterBars"></ul>
+    </section>
+    <section>
+      <h2>Chuỗi ngày tập</h2>
+      <p id="streakText"></p>
+      <ol id="week"></ol>
+    </section>
+    <section>
+      <h2>Thành tựu</h2>
+      <ul id="badges"></ul>
+    </section>
+    <section>
+      <h2>Cây đàn</h2>
+      <dl id="piano"></dl>
+    </section>
+  </div>
 </main>
 
 <main id="lesson" hidden>

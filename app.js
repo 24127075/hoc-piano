@@ -11,6 +11,12 @@ const METER = 4;            // mọi bài đều nhịp 4 phách
 const BEAT_TOLERANCE = 0.3; // bấm lệch quá chừng này của một phách thì tính là sớm hoặc trễ
 const STAFF_SCALE = 1.4;    // khuông nhạc vẽ to hơn kích thước gốc chừng này cho dễ đọc
 
+// Nét vẽ khoá Sol và khoá Fa (lấy từ phông Noto Music, giấy phép OFL), theo hệ 1000 đơn vị, trục dọc hướng lên.
+const CLEF = {
+  sol: 'M314 801Q300 854 291 906Q282 958 282 1012Q282 1059 288 1100Q295 1142 307 1177Q320 1217 341 1252Q362 1288 386 1311Q409 1334 427 1334Q451 1334 493 1249Q514 1206 524 1156Q534 1106 534 1049Q534 978 515 908Q496 837 460 775Q423 713 372 666L407 498Q422 500 432 501Q442 502 447 502Q508 502 556 468Q604 433 632 377Q661 321 661 254Q661 177 622 116Q582 54 503 25Q508 8 532 -117Q538 -147 541 -164Q544 -182 545 -195Q546 -208 546 -225Q546 -275 522 -314Q497 -354 456 -376Q414 -398 363 -398Q311 -398 271 -378Q231 -359 208 -324Q185 -290 185 -245Q185 -197 212 -165Q238 -133 287 -133Q329 -133 356 -164Q382 -194 382 -236Q382 -272 357 -299Q332 -326 292 -326H282Q308 -365 364 -365Q433 -365 472 -320Q511 -275 511 -205Q511 -188 507 -160Q503 -131 493 -91Q483 -51 478 -25Q472 1 470 12Q436 2 390 2Q304 2 222 52Q142 102 96 184Q50 266 50 361Q50 451 91 530Q132 609 192 675Q253 741 314 801ZM341 826Q364 838 390 870Q416 903 440 945Q464 987 479 1030Q494 1072 494 1106Q494 1142 483 1163Q472 1184 445 1184Q421 1184 398 1162Q376 1140 358 1104Q341 1067 331 1022Q321 977 321 930Q321 898 328 872Q334 846 341 826ZM495 55Q593 97 593 227Q593 270 571 306Q549 341 512 362Q475 383 429 383ZM398 379Q371 373 347 354Q323 334 308 306Q294 279 294 248Q294 223 307 196Q320 170 339 154Q352 142 365 136Q380 129 380 123Q380 120 370 117Q332 126 302 151Q271 176 254 212Q236 247 236 287Q236 330 254 370Q271 410 302 442Q334 474 374 490L345 641Q229 547 174 456Q120 366 120 277Q120 212 154 156Q188 100 247 66Q306 31 380 31Q400 31 420 35Q441 39 464 45Z',
+  fa: 'M50 123Q216 231 288 301Q336 348 373 408Q410 469 432 536Q453 603 453 669Q453 728 435 774Q417 819 383 845Q349 871 302 871Q284 871 264 867Q245 863 224 855Q181 839 158 814Q135 788 135 765Q135 756 143 752Q151 748 158 748Q168 748 183 752Q190 754 196 755Q203 756 210 756Q248 756 272 734Q296 711 296 674Q296 638 266 612Q236 586 195 586Q146 586 111 617Q76 648 76 697Q76 756 109 802Q142 848 198 874Q255 900 324 900Q400 900 460 867Q520 834 556 776Q591 719 591 646Q591 551 538 464Q511 419 476 379Q442 339 389 298Q336 256 256 208Q176 160 57 101ZM687 809Q710 809 726 793Q742 777 742 754Q742 731 726 716Q710 700 687 700Q664 700 648 716Q632 731 632 754Q632 777 648 793Q664 809 687 809ZM687 589Q710 589 726 573Q742 557 742 534Q742 511 726 496Q710 480 687 480Q664 480 648 496Q632 511 632 534Q632 557 648 573Q664 589 687 589Z',
+};
+
 const $ = id => document.getElementById(id);
 const noteName = midi => NAMES[midi % 12];
 const isBlack = midi => [1, 3, 6, 8, 10].includes(midi % 12);
@@ -135,7 +141,9 @@ const MIDI_LABEL = {
   blocked: 'MIDI bị chặn',
   unsupported: 'Trình duyệt không nhận MIDI',
 };
+let midiName = '';
 function setMidi(state, deviceName) {
+  midiName = state === 'on' ? deviceName : '';
   for (const chip of document.querySelectorAll('.chip')) {
     chip.textContent = state === 'on' ? deviceName : MIDI_LABEL[state];
     chip.classList.toggle('on', state === 'on');
@@ -151,7 +159,11 @@ function connectMidi() {
         input.onmidimessage = event => {
           const [status, note, velocity] = event.data;
           const kind = status & 0xf0;
-          if (kind === 0x90 && velocity > 0) noteOn(note);
+          if (kind === 0x90 && velocity > 0) {
+            if (!journal.low || note < journal.low) journal.low = note; // dải phím của cây đàn thật
+            if (note > journal.high) journal.high = note;
+            noteOn(note);
+          }
           else if (kind === 0x80 || kind === 0x90) noteOff(note); // nhả phím (có đàn gửi "bấm với lực 0")
         };
         if (input.state !== 'disconnected' && !found) found = input.name || 'Đàn MIDI';
@@ -169,6 +181,60 @@ try {
   finishedIds = JSON.parse(localStorage.getItem('piano.done')) || [];
 } catch (e) { /* không có bộ nhớ: vẫn học được, chỉ không lưu dấu */ }
 
+// ---------- Sổ hành trình: ngày tập, số nốt, dải phím của đàn, vài cột mốc ----------
+// Ngày theo giờ của máy, dạng 2026-12-29; shift = -1 là hôm qua.
+function dayKey(shift = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + shift);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const journal = { days: {}, notes: 0, right: 0, low: 0, high: 0, best: 0, clean: false, beat: false };
+try {
+  Object.assign(journal, JSON.parse(localStorage.getItem('piano.journal')));
+} catch (e) { /* không có bộ nhớ: sổ chỉ sống trong lần mở này */ }
+function saveJournal() {
+  try {
+    localStorage.setItem('piano.journal', JSON.stringify(journal));
+  } catch (e) { /* xem ghi chú ở trên */ }
+}
+
+// Số ngày tập liên tiếp. Hôm nay chưa tập thì chuỗi tính tới hôm qua, để còn kịp giữ.
+function streak() {
+  const from = journal.days[dayKey()] ? 0 : -1;
+  let count = 0;
+  while (journal.days[dayKey(from - count)]) count++;
+  return count;
+}
+
+// Đánh xong một bước: tính cho ngày hôm nay.
+function logStep() {
+  journal.days[dayKey()] = (journal.days[dayKey()] || 0) + 1;
+  journal.best = Math.max(journal.best, streak());
+  saveJournal();
+}
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+function achievements() {
+  const chapters = [...new Set(LESSONS.map(item => item.chapter))];
+  return [
+    { stamp: 'Đô', title: 'Nốt đầu tiên', how: 'Bấm trúng một nốt trong bài học', got: journal.right >= 1 },
+    { stamp: '1', title: 'Xong bài đầu', how: 'Học xong một bài', got: finishedIds.length >= 1 },
+    { stamp: '0', title: 'Sạch bong', how: 'Xong một bài mà không trật nốt nào', got: journal.clean },
+    ...chapters.map((chapter, i) => ({
+      stamp: ROMAN[i],
+      title: `Hết chương ${chapter}`,
+      how: COURSE.some(item => item.chapter === chapter) ? 'Học xong mọi bài của chương' : 'Chương này sắp mở',
+      got: LESSONS.filter(item => item.chapter === chapter).every(item => finishedIds.includes(item.id)),
+    })),
+    { stamp: '4/4', title: 'Giữ nhịp ngon', how: 'Đánh trúng nhịp ngay lần đầu', got: journal.beat },
+    { stamp: '3', title: 'Ba ngày liền', how: 'Tập 3 ngày liên tiếp', got: journal.best >= 3 },
+    { stamp: '7', title: 'Một tuần liền', how: 'Tập 7 ngày liên tiếp', got: journal.best >= 7 },
+    { stamp: '30', title: 'Một tháng liền', how: 'Tập 30 ngày liên tiếp', got: journal.best >= 30 },
+    { stamp: '100', title: 'Trăm nốt', how: 'Bấm trúng 100 nốt', got: journal.right >= 100 },
+    { stamp: '1000', title: 'Ngàn nốt', how: 'Bấm trúng 1000 nốt', got: journal.right >= 1000 },
+  ];
+}
+
 // ---------- Giữ màn hình sáng khi đang học ----------
 let wakeLock;
 async function keepAwake() {
@@ -178,6 +244,7 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => {
   if (lesson && document.visibilityState === 'visible') keepAwake();
+  if (document.visibilityState === 'hidden') saveJournal();
 });
 
 // ---------- Buổi học ----------
@@ -191,6 +258,7 @@ let locked = false;  // vừa đánh xong bước, đang chờ sang bước mớ
 let run = 0;         // tăng mỗi lần đổi bước hay nghe lại, để bỏ qua lời hẹn cũ
 let praiseIdx = 0;
 let demoTimers = [];
+let skipped = false; // bài có bước bị bỏ qua thì không tính là "sạch bong"
 let beat = null;     // lượt đánh theo máy gõ nhịp đang chạy (xem startCount)
 
 const currentStep = () => lesson.steps[stepIdx];
@@ -207,6 +275,7 @@ function openLesson(index) {
   lesson = COURSE[index];
   stepIdx = 0;
   wrongTotal = 0;
+  skipped = false;
   $('home').hidden = true;
   $('lesson').hidden = false;
   keepAwake();
@@ -220,6 +289,7 @@ function goHome() {
   stopDemo();
   stopCount();
   player.pause();
+  saveJournal();
   if (wakeLock) wakeLock.release();
   $('lesson').hidden = true;
   $('home').hidden = false;
@@ -252,6 +322,8 @@ function nextStep() {
   stopDemo();
   stopCount();
   if (!finishedIds.includes(lesson.id)) finishedIds.push(lesson.id);
+  if (!wrongTotal && !skipped) journal.clean = true;
+  saveJournal();
   try {
     localStorage.setItem('piano.done', JSON.stringify(finishedIds));
   } catch (e) { /* xem ghi chú ở trên */ }
@@ -279,6 +351,8 @@ function handleNote(midi) {
   if (step.seq && !target) return flash(midi, 'press'); // đã đánh hết câu, đang chờ chấm nhịp
   const ok = step.pc ? step.pc.includes(midi % 12) : target.midis.includes(midi);
   flash(midi, ok ? 'good' : 'bad');
+  journal.notes++;
+  if (ok) journal.right++;
 
   if (!ok) {
     misses[pos]++;
@@ -327,6 +401,7 @@ function completeStep(step) {
     return;
   }
   locked = true;
+  logStep();
   render();
   tell(marks ? 'retry-ok' : `praise-${(praiseIdx++ % 4) + 1}`, 'good', later(nextStep));
 }
@@ -400,6 +475,8 @@ function finishCount() {
 
   if (!line) {
     locked = true;
+    if (!marks) journal.beat = true; // trúng nhịp ngay lần đầu
+    logStep();
     render();
     tell(`beat-good-${(praiseIdx++ % 2) + 1}`, 'good', later(nextStep));
     return;
@@ -468,7 +545,7 @@ function drawStaff(step) {
   const bottom = bass ? 18 : 30; // bậc của đường kẻ dưới cùng: Sol 2 với khoá Fa, Mi 4 với khoá Sol
   const degree = midi => (Math.floor(midi / 12) - 1) * 7 + WHITE_STEP[midi % 12];
   const notes = svg('g');
-  let x = 66, inBar = 0, nowX = 0;
+  let x = 92, inBar = 0, nowX = 0;
 
   step.seq.forEach((note, i) => {
     const y = 80 - (degree(note.midis[0]) - bottom) * 5;
@@ -503,7 +580,8 @@ function drawStaff(step) {
   const root = svg('svg', { class: 'staff', width: width * STAFF_SCALE, height: 140 * STAFF_SCALE, viewBox: `0 0 ${width} 140` });
   for (let y = 40; y <= 80; y += 10) root.append(svg('line', { class: 'rule', x1: 2, x2: width - 2, y1: y, y2: y }));
   root.append(svg('line', { class: 'bar', x1: width - 2, x2: width - 2, y1: 40, y2: 80 }));
-  root.append(svg('text', { class: 'clef', x: 8, y: 84 }, bass ? '\u{1D122}' : '\u{1D11E}'));
+  root.append(svg('path', { class: 'clef', d: bass ? CLEF.fa : CLEF.sol, transform: 'translate(8 84) scale(.054 -.054)' }));
+  for (const y of [59, 79]) root.append(svg('text', { class: 'meter', x: 62, y }, METER)); // số chỉ nhịp 4/4
   root.append(notes);
   return { root, nowX };
 }
@@ -567,7 +645,75 @@ function render() {
   }
 }
 
+const keyName = midi => `${noteName(midi)} ${Math.floor(midi / 12) - 1}`;
+
+// Trang Hành trình: còn bao xa tới đích, chuỗi ngày tập, thành tựu, và cây đàn.
+function renderProfile() {
+  const total = COURSE.length;
+  const done = COURSE.filter(item => finishedIds.includes(item.id)).length;
+  $('goalText').textContent = done === total
+    ? `Bạn học hết ${total} bài đang có rồi đó!`
+    : `Bạn học được ${done} trên ${total} bài. Còn ${total - done} bài nữa là xong khoá.`;
+  $('goalFill').style.width = `${(done / total) * 100}%`;
+  $('chapterBars').replaceChildren(...[...new Set(LESSONS.map(item => item.chapter))].map(chapter => {
+    const all = LESSONS.filter(item => item.chapter === chapter);
+    const got = all.filter(item => finishedIds.includes(item.id)).length;
+    const row = document.createElement('li');
+    row.innerHTML = '<span></span><span class="count"></span><div class="meter"><span></span></div>';
+    row.children[0].textContent = chapter;
+    row.children[1].textContent = COURSE.some(item => item.chapter === chapter) ? `${got}/${all.length} bài` : `sắp mở, ${all.length} bài`;
+    row.querySelector('.meter span').style.width = `${(got / all.length) * 100}%`;
+    return row;
+  }));
+
+  const run = streak();
+  const todayDone = !!journal.days[dayKey()];
+  if (!run) $('streakText').textContent = 'Bạn chưa có chuỗi nào. Hôm nay đánh xong một bước thôi là bắt đầu.';
+  else if (!todayDone) $('streakText').textContent = `Chuỗi của bạn đang là ${run} ngày. Hôm nay chưa tập, đánh một bước để giữ chuỗi nha.`;
+  else $('streakText').textContent = `Bạn tập ${run} ngày liền rồi. Kỷ lục của bạn là ${journal.best} ngày.`;
+  $('week').replaceChildren(...[-6, -5, -4, -3, -2, -1, 0].map(shift => {
+    const d = new Date();
+    d.setDate(d.getDate() + shift);
+    const cell = document.createElement('li');
+    cell.textContent = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()];
+    if (journal.days[dayKey(shift)]) cell.classList.add('on');
+    if (!shift) cell.classList.add('today');
+    return cell;
+  }));
+
+  $('badges').replaceChildren(...achievements().map(item => {
+    const badge = document.createElement('li');
+    badge.innerHTML = '<span class="stamp"></span><b></b><small></small>';
+    badge.children[0].textContent = item.stamp;
+    if (item.stamp.length > 2) badge.children[0].classList.add('long');
+    badge.children[1].textContent = item.title;
+    badge.children[2].textContent = item.how;
+    if (item.got) badge.classList.add('got');
+    return badge;
+  }));
+
+  const facts = [
+    ['Tên đàn', midiName || 'Chưa nối đàn, đang dùng phím trên màn hình'],
+    ['Dải phím đã bấm', journal.low
+      ? `${keyName(journal.low)} tới ${keyName(journal.high)}, ${journal.high - journal.low + 1} phím`
+      : 'Chưa có. Nối đàn rồi bấm phím thấp nhứt và phím cao nhứt để app đếm số phím.'],
+    ['Số nốt đã bấm', String(journal.notes)],
+    ['Bấm trúng', journal.notes ? `${Math.round((journal.right / journal.notes) * 100)}%` : 'Chưa có'],
+  ];
+  $('piano').replaceChildren(...facts.flatMap(([name, value]) => {
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = name;
+    dd.textContent = value;
+    return [dt, dd];
+  }));
+}
+
 function renderHome() {
+  const badges = achievements();
+  $('jStreak').textContent = streak();
+  $('jDone').textContent = `${COURSE.filter(item => finishedIds.includes(item.id)).length}/${COURSE.length}`;
+  $('jBadges').textContent = `${badges.filter(item => item.got).length}/${badges.length}`;
   const rows = [];
   COURSE.forEach((item, i) => {
     if (i === 0 || item.chapter !== COURSE[i - 1].chapter) {
@@ -596,6 +742,17 @@ renderHome();
 connectMidi();
 
 $('back').addEventListener('click', goHome);
+$('journey').addEventListener('click', () => {
+  $('home').hidden = true;
+  $('profile').hidden = false;
+  renderProfile();
+  scrollTo(0, 0);
+});
+$('profileBack').addEventListener('click', () => {
+  $('profile').hidden = true;
+  $('home').hidden = false;
+  renderHome();
+});
 $('repeat').addEventListener('click', () => {
   if (locked) return;
   run++; // bỏ lời hẹn cũ, kẻo máy gõ nhịp chen vào lúc thầy đang nói lại
@@ -610,7 +767,10 @@ $('demo').addEventListener('click', () => {
   render();
   playDemo();
 });
-$('skip').addEventListener('click', nextStep);
+$('skip').addEventListener('click', () => {
+  skipped = true;
+  nextStep();
+});
 $('again').addEventListener('click', () => openLesson(COURSE.indexOf(lesson)));
 $('nextLesson').addEventListener('click', () => openLesson(COURSE.indexOf(lesson) + 1));
 for (const chip of document.querySelectorAll('.chip')) {
