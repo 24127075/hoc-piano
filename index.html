@@ -29,7 +29,6 @@
   --display: 'Bungee', 'Be Vietnam Pro', sans-serif;
   --body: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --edge: 2.5px solid var(--ink);
-  --staff-h: clamp(112px, min(50vw, 30vh), 280px); /* chiều cao khuông nhạc: vừa điện thoại dựng dọc, lớn hơn trên iPad */
   color-scheme: light;
 }
 
@@ -261,7 +260,7 @@ h1 {
 #endPanel { flex: none; display: grid; gap: 1rem; justify-items: start; }
 /* Phần nốt nhạc là thứ người học nhìn khi đánh nên không bao giờ bị đẩy khỏi màn hình. Thiếu chỗ thì
    dải nốt dài thu lại trước (nó tự cuộn theo nốt đang chờ), kế đó lời thầy mới thu lại (cuộn được, vì đã có giọng đọc). */
-#practice { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
+#practice { --gap: 1rem; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); }
 #practice > * { flex: none; }
 #handTag { margin: 0; padding: .1rem .6rem; background: var(--blue); color: #fff; font-size: .875rem; font-weight: 600; }
 #handTag:empty { display: none; }
@@ -308,15 +307,17 @@ h1 {
 .part { display: grid; justify-items: center; }
 .part b { font-weight: 600; }
 .part small { min-height: 1.15em; color: var(--red); font-size: .8125rem; font-weight: 600; line-height: 1.15; }
-/* Bài hai tay: các nốt của tay trái nằm chung trong một ô xanh, phía bên trái. Nền của ô lớn vẫn lộ ra
-   quanh ô xanh để thấy nốt nào đang chờ; đánh xong thì ô xanh đổi qua xanh lá. */
-#strip .left { display: flex; gap: .7rem; margin-left: -.25rem; padding: 0 .45rem; background: var(--blue); color: #fff; }
-#strip .left small { color: var(--sun); }
-#strip .done .left { background: var(--good); }
 
 /* Khuông nhạc: cuộn ngang, nốt đang chờ luôn ở giữa */
 #staff { max-width: 100%; overflow-x: auto; }
-.staff { display: block; height: var(--staff-h); width: calc(var(--staff-h) * var(--units) / 140); } /* --units: bề ngang bản vẽ */
+/* --u là số điểm ảnh của một đơn vị bản vẽ; --units và --tall là bề ngang, bề cao bản vẽ (app.js ghi vào).
+   Dựng dọc thì cỡ nốt tính theo bề ngang màn hình; khuông nhạc đôi cùng cỡ nốt nên cao hơn khuông đơn. */
+.staff {
+  --u: clamp(.8px, min(calc(min(50vw, 30vh) / 140), calc(42vh / var(--tall))), 2px); /* khuông đôi không cao quá 42% màn hình */
+  display: block;
+  height: calc(var(--u) * var(--tall));
+  width: calc(var(--u) * var(--units));
+}
 .staff .rule, .staff .bar { stroke: var(--ink); stroke-width: 1; }
 .staff .clef { fill: var(--blue); }
 .staff .meter { fill: var(--ink); font: 700 25px Georgia, 'Times New Roman', serif; text-anchor: middle; }
@@ -329,13 +330,17 @@ h1 {
 .staff .flag { fill: none; stroke: var(--pen); stroke-width: 1.8; }
 .staff .dot { fill: var(--pen); }
 .staff .name { fill: var(--pen); font: 600 11px var(--body); text-anchor: middle; }
-.staff .fingering { fill: var(--red); font: 600 10px var(--body); text-anchor: middle; }
+.staff .fingering { fill: var(--red); font-size: 9px; }
+.staff .mark { fill: none; stroke: var(--pen); stroke-width: 1.6; stroke-linecap: round; }
 .staff .missmark { stroke: none; stroke-width: 3; }
 .staff .note.miss .missmark { stroke: var(--bad); }
 
 /* Đèn nhịp: 4 chấm, chấm của phách hiện tại sáng lên */
-#beats { margin: 0; display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 600; }
-#beatLabel { min-width: 9.5em; }
+/* Đèn nhịp và lời nhận xét đi chung một khối, ngay dưới phần nốt */
+#status { max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); }
+#beats { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 600; }
+#tempo { margin-left: .4rem; padding: .15rem .55rem; box-shadow: 2px 2px 0 var(--ink); }
+#beatLabel { min-width: 7.6em; }
 #beats i { width: .9rem; height: .9rem; border-radius: 50%; border: 2px solid var(--ink); background: var(--card); }
 #beats i.on { background: var(--red); }
 
@@ -429,22 +434,23 @@ dialog .row { margin-top: 1.25rem; }
 /* Màn hình thấp (điện thoại nhỏ, hoặc còn thanh địa chỉ của trình duyệt): các phần xếp sát nhau hơn. */
 @media (max-height: 700px) {
   .stage { padding: .8rem 1rem; }
-  #practice { gap: .65rem; }
+  #practice { --gap: .65rem; }
+  #say { padding: .55rem .9rem; font-size: 1.08rem; }
 }
 
 /* Điện thoại xoay ngang: màn hình thấp mà rộng, nên lời thầy nằm bên trái, nốt nhạc bên phải. */
 @media (max-height: 500px) {
-  :root { --staff-h: clamp(104px, 100vh - 156px, 196px); }
-  body:not(.piano) { --staff-h: 104px; } /* còn bàn phím trên màn hình thì khuông nhạc phải nhỏ lại */
+  .staff { --u: clamp(.7px, calc((100vh - 118px) / var(--tall)), 1.4px); } /* vừa khít chiều cao còn lại */
+  body:not(.piano) .staff { --u: .75px; } /* còn bàn phím trên màn hình thì khuông nhạc phải nhỏ lại */
   .bar { padding: .3rem 1rem; }
   .where { flex-direction: row; align-items: baseline; gap: .6rem; }
   .stage { padding: .6rem 1rem; }
   #practice {
     display: grid;
     grid-template:
-      "hand notes notes" auto
-      "say  notes notes" minmax(0, 1fr)
-      "say  beats feedback" auto / minmax(0, 2fr) auto minmax(0, 3fr);
+      "hand   notes" auto
+      "say    notes" minmax(0, 1fr)
+      "status notes" auto / minmax(0, 2fr) minmax(0, 3fr);
     gap: .45rem .9rem;
     align-items: start;
   }
@@ -452,8 +458,8 @@ dialog .row { margin-top: 1.25rem; }
   #practice > #say { grid-area: say; max-height: 100%; min-height: 0; padding: .45rem .8rem; font-size: 1.05rem; line-height: 1.35; }
   #practice > #strip, #staff { grid-area: notes; }
   #practice > #strip { max-height: 100%; }
-  #beats { grid-area: beats; }
-  #feedback { grid-area: feedback; }
+  #status { grid-area: status; gap: .35rem; }
+  #beatLabel { display: none; } /* cột bên trái hẹp: chỉ giữ đèn nhịp và nút tốc độ */
   #strip li { padding: .2rem .55rem; font-size: 1.1rem; }
   #controls { padding: .1rem 1rem .6rem; }
   #controls .btn { padding: .25rem .75rem; font-size: .875rem; }
@@ -461,7 +467,7 @@ dialog .row { margin-top: 1.25rem; }
 }
 @supports (height: 100dvh) {
   @media (max-height: 500px) {
-    :root { --staff-h: clamp(104px, 100dvh - 156px, 196px); }
+    .staff { --u: clamp(.7px, calc((100dvh - 118px) / var(--tall)), 1.4px); }
   }
 }
 
@@ -558,8 +564,10 @@ dialog .row { margin-top: 1.25rem; }
       <p id="say"></p>
       <ol id="strip"></ol>
       <div id="staff" hidden></div>
-      <p id="beats" hidden><span id="beatLabel">Chờ máy gõ nhịp</span><i></i><i></i><i></i><i></i></p>
-      <p id="feedback" aria-live="polite"></p>
+      <div id="status">
+        <p id="beats" hidden><span id="beatLabel">Chờ gõ nhịp</span><i></i><i></i><i></i><i></i><button id="tempo" class="btn" type="button">Tốc độ 100%</button></p>
+        <p id="feedback" aria-live="polite"></p>
+      </div>
     </div>
     <div id="endPanel" hidden>
       <h2>Hoàn thành</h2>

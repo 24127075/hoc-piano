@@ -1,11 +1,10 @@
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const WHITE_STEP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]; // bậc của nốt trong quãng tám, dùng để đặt nốt lên khuông nhạc
 const FINGERS = {
   R: { 60: 1, 62: 2, 64: 3, 65: 4, 67: 5 },
   L: { 48: 5, 50: 4, 52: 3, 53: 2, 55: 1 },
 };
 FINGERS.B = { ...FINGERS.L, ...FINGERS.R }; // bài hai tay
-const HAND_NAME = { R: 'Tay phải', L: 'Tay trái', B: 'Hai tay, ô xanh là tay trái' };
+const HAND_NAME = { R: 'Tay phải', L: 'Tay trái', B: 'Hai tay' };
 const LOW = 47, HIGH = 72;  // bàn phím trên màn hình: Si 2 đến Đô 5
 const METER = 4;            // mọi bài đều nhịp 4 phách
 const BEAT_TOLERANCE = 0.3; // bấm lệch quá chừng này của một phách thì tính là sớm hoặc trễ
@@ -20,19 +19,23 @@ const $ = id => document.getElementById(id);
 const noteName = midi => NAMES[midi % 12];
 const isBlack = midi => [1, 3, 6, 8, 10].includes(midi % 12);
 
-// 'E4:2' -> một nốt ngân 2 phách; 'C3+E3+G3' -> các nốt bấm cùng lúc; 'F3/2' -> ghi rõ số ngón
+// 'E4:2' -> một nốt ngân 2 phách; 'C3+E3+G3' -> các nốt bấm cùng lúc; 'F3/2' -> ghi rõ số ngón;
+// 'F#4' là Fa thăng, 'Bb4' là Si giáng. `spell` giữ cách viết của từng nốt: bậc trên khuông nhạc (mỗi dòng kẻ
+// hay khe là một bậc), dấu hoá, và tên hiện ra màn hình.
 function parseNotes(text) {
   return text.split(' ').map(token => {
     const [together, beats] = token.split(':');
     const midis = [];
     const fingers = {};
+    const spell = {};
     for (const part of together.split('+')) {
-      const [, letter, octave, finger] = part.match(/^([A-G])(\d)(?:\/(\d))?$/);
-      const midi = SEMITONE[letter] + 12 * (+octave + 1);
+      const [, letter, mark, octave, finger] = part.match(/^([A-G])([#b]?)(\d)(?:\/(\d))?$/);
+      const midi = SEMITONE[letter] + (mark === '#' ? 1 : mark === 'b' ? -1 : 0) + 12 * (+octave + 1);
       midis.push(midi);
       if (finger) fingers[midi] = +finger;
+      spell[midi] = { degree: +octave * 7 + 'CDEFGAB'.indexOf(letter), mark, name: NAMES[SEMITONE[letter]] + mark };
     }
-    return { midis, fingers, beats: +beats || 1 };
+    return { midis, fingers, spell, beats: +beats || 1 };
   });
 }
 for (const lesson of LESSONS) {
@@ -40,7 +43,7 @@ for (const lesson of LESSONS) {
     if (step.notes) step.seq = parseNotes(step.notes);
     // Mỗi bước tự mang theo những gì nó cần để chạy một mình, vì buổi ôn tập trộn các bước của nhiều bài.
     step.line = `${lesson.id}-${i + 1}`; // mã câu thầy nói
-    step.hand = lesson.hand;
+    step.hand = step.hand || lesson.hand; // một bước có thể ghi riêng tay nào đánh
     step.staff = !!lesson.staff;
     step.from = lesson.title;
   });
@@ -544,9 +547,11 @@ function wrongLine(step, target, midi) {
   if (step.pc) return `${stepLine()}-hint`;
   if (target.midis.length > 1) return 'chord-wrong';
   const want = target.midis[0];
-  if (!step.quiz && step.seq.length > 1) return `wrong-${NOTE_SLUG[want % 12]}`; // phím đang sáng, chỉ cần nhắc tên nốt
-  if (midi % 12 === want % 12) return midi < want ? 'low' : 'high';
-  return `${midi < want ? 'right' : 'left'}-${NOTE_SLUG[want % 12]}`;
+  if (midi % 12 === want % 12) return midi < want ? 'low' : 'high'; // đúng tên nốt mà lệch quãng tám
+  const slug = target.spell[want].mark ? '' : NOTE_SLUG[want % 12]; // nốt thăng giáng không có câu riêng
+  if (!slug) return 'wrong-any';
+  if (!step.quiz && step.seq.length > 1) return `wrong-${slug}`; // nốt đang chờ đã hiện sẵn, chỉ cần nhắc tên nốt
+  return `${midi < want ? 'right' : 'left'}-${slug}`;
 }
 
 function completeStep(step) {
@@ -555,7 +560,10 @@ function completeStep(step) {
   if (step.seq && step.seq.length > 1 && bad.length) {
     let line = 'review-some';
     if (bad.length > 3) line = 'review-many';
-    else if (bad.length === 1 && step.seq[bad[0]].midis.length === 1) line = `review-${NOTE_SLUG[step.seq[bad[0]].midis[0] % 12]}`;
+    else if (bad.length === 1 && step.seq[bad[0]].midis.length === 1) {
+      const only = step.seq[bad[0]];
+      if (!only.spell[only.midis[0]].mark) line = `review-${NOTE_SLUG[only.midis[0] % 12]}`;
+    }
     marks = misses;
     misses = misses.map(() => 0);
     pos = 0;
@@ -574,10 +582,15 @@ function completeStep(step) {
 // ---------- Đánh theo máy gõ nhịp ----------
 // Máy gõ 4 tiếng chuẩn bị rồi gõ tiếp suốt câu nhạc. Hết câu, app so giờ bấm từng nốt
 // với giờ lẽ ra phải bấm, rồi khen hoặc nói bị gì và cho đánh lại.
+// Người học chọn đánh chậm hơn tốc độ của bài: 100%, 80% hoặc 60%. Máy nhớ lựa chọn này cho các lần sau.
+const TEMPOS = [1, 0.8, 0.6];
+let tempo = TEMPOS.includes(+localStorage.getItem('piano.tempo')) ? +localStorage.getItem('piano.tempo') : 1;
+const beatMs = step => 60000 / (step.bpm * tempo); // mili giây mỗi phách
+
 function startCount() {
   stopCount();
   const step = currentStep();
-  const dur = 60000 / step.bpm; // mili giây mỗi phách
+  const dur = beatMs(step);
   const total = Math.ceil(step.seq.reduce((sum, note) => sum + note.beats, 0));
   ensureAudio();
   const start = performance.now() + 300; // tiếng gõ đầu tiên
@@ -606,7 +619,7 @@ function stopCount() {
 
 // Đèn nhịp: 4 chấm, chấm của phách hiện tại sáng lên. i < 0 là tắt hết.
 function showBeat(i) {
-  $('beatLabel').textContent = i < 0 ? 'Chờ máy gõ nhịp' : i < METER ? 'Nghe 4 tiếng gõ' : 'Đánh';
+  $('beatLabel').textContent = i < 0 ? 'Chờ gõ nhịp' : i < METER ? 'Nghe 4 tiếng gõ' : 'Đánh';
   [...$('beats').querySelectorAll('i')].forEach((dot, k) => dot.classList.toggle('on', i >= 0 && k === i % METER));
 }
 
@@ -659,7 +672,7 @@ function finishCount() {
 function playDemo() {
   stopDemo();
   const step = currentStep();
-  const dur = step.bpm ? 60000 / step.bpm : 550; // mili giây mỗi phách
+  const dur = step.bpm ? beatMs(step) : 550; // mili giây mỗi phách
   let at = 0;
   for (const note of step.seq) {
     const length = note.beats * dur;
@@ -724,53 +737,133 @@ function noteState(i) {
   return state;
 }
 
-// Khuông nhạc cho một câu một bè. Mỗi bậc (đường kẻ hoặc khe) cách nhau 5 đơn vị,
-// đường kẻ dưới cùng nằm ở y = 80. Trả về hình vẽ và vị trí ngang của nốt đang chờ.
+// Dấu thăng hoặc dấu giáng, vẽ ngay bên trái đầu nốt.
+function accidental(mark, x, y) {
+  const d = mark === '#'
+    ? `M${x - 2} ${y - 9}V${y + 10}M${x + 2} ${y - 10}V${y + 9}M${x - 5} ${y - 2}L${x + 5} ${y - 5}M${x - 5} ${y + 5}L${x + 5} ${y + 2}`
+    : `M${x - 3} ${y - 14}V${y + 5}C${x + 4} ${y + 2} ${x + 5} ${y - 4} ${x - 3} ${y - 2}`;
+  return svg('path', { class: 'mark', d });
+}
+
+// Khuông nhạc cho một câu. Một tay thì vẽ một khuông: khoá Sol cho tay phải, khoá Fa cho tay trái. Câu có cả hai tay
+// thì vẽ khuông nhạc đôi, nốt dưới Đô giữa nằm ở khuông khoá Fa. Mỗi bậc (đường kẻ hoặc khe) cách nhau 5 đơn vị,
+// đường kẻ dưới cùng của khuông trên nằm ở y = 80. Dưới mỗi khuông là tên nốt kèm số ngón, nốt cao ghi trước.
+// Trả về hình vẽ, bề ngang bản vẽ và vị trí ngang của nốt đang chờ.
 function drawStaff(step) {
-  const bass = step.hand === 'L';
-  const bottom = bass ? 18 : 30; // bậc của đường kẻ dưới cùng: Sol 2 với khoá Fa, Mi 4 với khoá Sol
-  const degree = midi => (Math.floor(midi / 12) - 1) * 7 + WHITE_STEP[midi % 12];
-  const notes = svg('g');
-  let x = 92, inBar = 0, nowX = 0;
+  const two = step.hand === 'B';
+  const low = two && step.seq.some(note => note.midis.some(midi => midi < 60));
+  const high = two && step.seq.some(note => note.midis.some(midi => midi >= 60));
+  const staves = low && high
+    ? [{ bass: false, own: midi => midi >= 60 }, { bass: true, own: midi => midi < 60 }]
+    : [{ bass: step.hand === 'L' || low, own: () => true }];
 
+  // Vị trí ngang và phách bắt đầu của từng lần bấm; vạch nhịp sau mỗi ô 4 phách
+  const xs = [], starts = [], bars = [];
+  let x = 92, inBar = 0, total = 0;
   step.seq.forEach((note, i) => {
-    const y = 80 - (degree(note.midis[0]) - bottom) * 5;
-    const group = svg('g', { class: `note ${noteState(i)}` });
-    if (i === pos) nowX = x;
-    for (let line = 90; line <= y; line += 10) group.append(svg('line', { class: 'ledger', x1: x - 10, x2: x + 10, y1: line, y2: line }));
-    for (let line = 30; line >= y; line -= 10) group.append(svg('line', { class: 'ledger', x1: x - 10, x2: x + 10, y1: line, y2: line }));
-    // Hình nốt: đầu đặc là nốt ngắn, đầu rỗng từ 2 phách; nốt tròn (4 phách) không có đuôi.
-    group.append(svg('ellipse', { class: note.beats >= 2 ? 'head hollow' : 'head', cx: x, cy: y, rx: 6.2, ry: 4.4, transform: `rotate(-20 ${x} ${y})` }));
-    if (note.beats < 4) {
-      const up = y > 60;
-      const stemX = up ? x + 5.7 : x - 5.7;
-      const tip = up ? y - 30 : y + 30;
-      group.append(svg('line', { class: 'stem', x1: stemX, x2: stemX, y1: y, y2: tip }));
-      if (note.beats < 1) group.append(svg('path', { class: 'flag', d: `M${stemX} ${tip} q10 ${up ? 7 : -7} 5 ${up ? 19 : -19}` }));
-    }
-    if (note.beats === 1.5 || note.beats === 3) group.append(svg('circle', { class: 'dot', cx: x + 12, cy: y % 10 === 0 ? y - 5 : y, r: 1.9 }));
-    if (hinted(step, i)) group.append(svg('text', { class: 'name', x, y: 127 }, noteName(note.midis[0])));
-    group.append(svg('text', { class: 'fingering', x, y: 24 }, fingersOf(step, i)[note.midis[0]] || '')); // số ngón ghi trên nốt
-    group.append(svg('line', { class: 'missmark', x1: x - 7, x2: x + 7, y1: 135, y2: 135 }));
-    notes.append(group);
-
+    xs.push(x);
+    starts.push(total);
+    total += note.beats;
     x += 26 + 14 * note.beats;
     inBar += note.beats;
-    if (inBar >= METER && i < step.seq.length - 1) { // vạch nhịp sau mỗi ô 4 phách
-      notes.append(svg('line', { class: 'bar', x1: x - 8, x2: x - 8, y1: 40, y2: 80 }));
+    if (inBar >= METER && i < step.seq.length - 1) {
+      bars.push(x - 8);
       inBar = 0;
       x += 8;
     }
   });
-
   const width = x + 6;
-  const root = svg('svg', { class: 'staff', viewBox: `0 0 ${width} 140`, style: `--units: ${width}` }); // cỡ trên màn hình do CSS định
-  for (let y = 40; y <= 80; y += 10) root.append(svg('line', { class: 'rule', x1: 2, x2: width - 2, y1: y, y2: y }));
-  root.append(svg('line', { class: 'bar', x1: width - 2, x2: width - 2, y1: 40, y2: 80 }));
-  root.append(svg('path', { class: 'clef', d: bass ? CLEF.fa : CLEF.sol, transform: 'translate(8 84) scale(.054 -.054)' }));
-  for (const y of [59, 79]) root.append(svg('text', { class: 'meter', x: 62, y }, METER)); // số chỉ nhịp 4/4
-  root.append(notes);
-  return { root, nowX, width };
+  bars.push(width - 2);
+
+  // Hình dạng các nốt của một khuông trong lần bấm thứ i, tính theo toạ độ riêng của khuông đó.
+  const shapeOf = (staff, i) => {
+    const note = step.seq[i];
+    const midis = note.midis.filter(staff.own); // từ thấp lên cao
+    if (!midis.length) return null;
+    // Khuông nhạc đôi: nốt ngân tới lần bấm kế của cùng khuông (không quá vạch nhịp), như hợp âm tay trái giữ suốt ô.
+    let beats = note.beats;
+    if (staves.length > 1) {
+      const next = step.seq.findIndex((other, k) => k > i && other.midis.some(staff.own));
+      const barEnd = (Math.floor(starts[i] / METER) + 1) * METER;
+      beats = Math.min(next < 0 ? total : starts[next], barEnd) - starts[i];
+    }
+    const bottom = staff.bass ? 18 : 30; // bậc của đường kẻ dưới cùng: Sol 2 với khoá Fa, Mi 4 với khoá Sol
+    const ys = midis.map(midi => 80 - (note.spell[midi].degree - bottom) * 5);
+    const highest = ys[ys.length - 1], lowest = ys[0];
+    const up = (highest + lowest) / 2 > 60; // đuôi quay lên khi nốt nằm ở nửa dưới khuông
+    const tip = beats < 4 ? (up ? highest - 30 : lowest + 30) : null; // nốt tròn (4 phách) không có đuôi
+    const marked = midis.some(midi => note.spell[midi].mark);
+    return { note, midis, beats, ys, highest, lowest, up, tip, at: xs[i], above: Math.min(highest - (marked ? 15 : 5), up && tip !== null ? tip : highest) };
+  };
+
+  // Xếp các khuông từ trên xuống: tên nốt nằm ngay dưới nốt thấp nhất và đuôi nốt dài nhất của khuông,
+  // khuông kế nằm ngay dưới hàng tên đó.
+  let height = 0;
+  for (const staff of staves) {
+    staff.shapes = step.seq.map((note, i) => shapeOf(staff, i));
+    const drawn = staff.shapes.filter(Boolean);
+    staff.ceiling = Math.min(staff.bass ? 38 : 10, ...drawn.map(shape => shape.above)); // đỉnh khoá nhạc, hoặc nốt nhô lên trên khuông
+    staff.labelY = Math.max(96, ...drawn.map(shape => Math.max(shape.lowest + 5, !shape.up && shape.tip !== null ? shape.tip : 0) + 11));
+    staff.top = staff === staves[0] ? 0 : height + 4 - staff.ceiling; // khuông này nằm thấp hơn khuông đầu chừng này
+    height = staff.top + staff.labelY + 11 * (Math.max(...drawn.map(shape => shape.midis.length)) - 1) + 3;
+  }
+  height += 8;
+  const head = staves[0].ceiling - 4; // cắt bỏ khoảng trống phía trên
+  const foot = staves[staves.length - 1].top + 80; // đường kẻ dưới cùng của cả bản
+
+  // Cỡ trên màn hình do CSS định từ bề ngang và bề cao bản vẽ.
+  const root = svg('svg', { class: 'staff', viewBox: `0 ${head} ${width} ${height - head}`, style: `--units: ${width}; --tall: ${height - head}` });
+  for (const staff of staves) {
+    for (let y = 40; y <= 80; y += 10) root.append(svg('line', { class: 'rule', x1: 2, x2: width - 2, y1: y + staff.top, y2: y + staff.top }));
+    root.append(svg('path', { class: 'clef', d: staff.bass ? CLEF.fa : CLEF.sol, transform: `translate(8 ${84 + staff.top}) scale(.054 -.054)` }));
+    for (const y of [59, 79]) root.append(svg('text', { class: 'meter', x: 62, y: y + staff.top }, METER)); // số chỉ nhịp 4/4
+  }
+  if (staves.length > 1) bars.push(2); // khuông nhạc đôi: hai khuông nối nhau ở mép trái
+  for (const at of bars) root.append(svg('line', { class: 'bar', x1: at, x2: at, y1: 40, y2: foot }));
+
+  const groups = step.seq.map((note, i) => svg('g', { class: `note ${noteState(i)}` }));
+  for (const staff of staves) {
+    staff.shapes.forEach((shape, i) => {
+      if (!shape) return;
+      const { note, midis, beats, up, at } = shape;
+      const group = groups[i];
+      const ys = shape.ys.map(y => y + staff.top);
+      const highest = ys[ys.length - 1], lowest = ys[0];
+      for (let line = staff.top + 90; line <= lowest; line += 10) group.append(svg('line', { class: 'ledger', x1: at - 10, x2: at + 10, y1: line, y2: line }));
+      for (let line = staff.top + 30; line >= highest; line -= 10) group.append(svg('line', { class: 'ledger', x1: at - 10, x2: at + 10, y1: line, y2: line }));
+      // Đầu nốt xếp từ phía gốc đuôi. Hai nốt sát bậc nhau thì một nốt lệch qua bên kia đuôi.
+      const order = up ? [...ys.keys()] : [...ys.keys()].reverse();
+      let lastY = null;
+      for (const k of order) {
+        const shifted = lastY !== null && Math.abs(ys[k] - lastY) === 5;
+        const cx = shifted ? at + (up ? 11.4 : -11.4) : at;
+        lastY = shifted ? null : ys[k];
+        // Hình nốt: đầu đặc là nốt ngắn, đầu rỗng từ 2 phách.
+        group.append(svg('ellipse', { class: beats >= 2 ? 'head hollow' : 'head', cx, cy: ys[k], rx: 6.2, ry: 4.4, transform: `rotate(-20 ${cx} ${ys[k]})` }));
+        if (note.spell[midis[k]].mark) group.append(accidental(note.spell[midis[k]].mark, cx - 14, ys[k]));
+        if (beats === 1.5 || beats === 3) group.append(svg('circle', { class: 'dot', cx: cx + 12, cy: (ys[k] - staff.top) % 10 === 0 ? ys[k] - 5 : ys[k], r: 1.9 }));
+      }
+      if (shape.tip !== null) {
+        const stemX = up ? at + 5.7 : at - 5.7;
+        const tip = shape.tip + staff.top;
+        group.append(svg('line', { class: 'stem', x1: stemX, x2: stemX, y1: up ? lowest : highest, y2: tip }));
+        if (beats < 1) group.append(svg('path', { class: 'flag', d: `M${stemX} ${tip} q10 ${up ? 7 : -7} 5 ${up ? 19 : -19}` }));
+      }
+      if (hinted(step, i)) {
+        const fingers = fingersOf(step, i);
+        [...midis].reverse().forEach((midi, row) => {
+          const label = svg('text', { class: 'name', x: at, y: staff.top + staff.labelY + 11 * row }, note.spell[midi].name);
+          if (fingers[midi]) label.append(svg('tspan', { class: 'fingering', dx: 2 }, fingers[midi]));
+          group.append(label);
+        });
+      }
+    });
+  }
+  step.seq.forEach((note, i) => {
+    groups[i].append(svg('line', { class: 'missmark', x1: xs[i] - 7, x2: xs[i] + 7, y1: height - 4, y2: height - 4 }));
+    root.append(groups[i]);
+  });
+  return { root, width, nowX: xs[pos] || 0 };
 }
 
 function render() {
@@ -814,6 +907,7 @@ function render() {
     $('say').textContent = step.text;
     $('demo').hidden = !step.seq || !!step.quiz;
     $('beats').hidden = !step.bpm;
+    $('tempo').textContent = `Tốc độ ${Math.round(tempo * 100)}%`;
 
     // Câu nhạc hiện bằng khuông nhạc (bài dạy đọc nốt) hoặc bằng dải tên nốt.
     const onStaff = step.staff && step.seq;
@@ -830,17 +924,14 @@ function render() {
         chip.style.setProperty('--beats', note.beats);
         chip.className = noteState(i);
         const fingers = fingersOf(step, i);
-        const left = document.createElement('span'); // bài hai tay: các nốt của tay trái (dưới Đô giữa) gom vào một ô
-        left.className = 'left';
         for (const midi of note.midis) {
           const part = document.createElement('span');
           part.className = 'part';
           part.innerHTML = '<b></b><small></small>';
-          part.firstChild.textContent = noteName(midi);
+          part.firstChild.textContent = note.spell[midi].name;
           part.lastChild.textContent = fingers[midi] || '';
-          (step.hand === 'B' && midi < 60 ? left : chip).append(part);
+          chip.append(part);
         }
-        if (left.firstChild) chip.prepend(left);
         return chip;
       }));
       // Câu dài có thể tràn khung: dải nốt tự cuộn theo từng hàng, vì tay người học đang ở trên đàn.
@@ -1029,6 +1120,15 @@ $('demo').addEventListener('click', () => {
   stopCount();
   render();
   playDemo();
+});
+$('tempo').addEventListener('click', () => {
+  tempo = TEMPOS[(TEMPOS.indexOf(tempo) + 1) % TEMPOS.length];
+  localStorage.setItem('piano.tempo', tempo);
+  if (locked) return render();
+  run++; // đổi tốc độ thì máy gõ nhịp lại từ đầu, không chờ thầy nói hết
+  player.pause();
+  stopDemo();
+  startCount();
 });
 $('skip').addEventListener('click', () => {
   skipped = true;
