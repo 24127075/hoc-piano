@@ -347,7 +347,7 @@ const LESSONS = [
   {
     id: 'jingle-bells',
     chapter: 'Bài hát năm nốt',
-    draft: true,
+    voice: false,
     title: 'Jingle Bells',
     blurb: 'Bài hát Giáng sinh ai cũng biết, gói gọn trong năm nốt.',
     hand: 'R',
@@ -366,7 +366,7 @@ const LESSONS = [
   {
     id: 'jingle-bells-dem',
     chapter: 'Bài hát năm nốt',
-    draft: true,
+    voice: false,
     title: 'Jingle Bells, thêm hợp âm',
     blurb: 'Tay trái đệm ba hợp âm Đô, Fa, Sol bảy cho bài hát.',
     hand: 'B',
@@ -383,7 +383,7 @@ const LESSONS = [
   {
     id: 'largo',
     chapter: 'Bài hát năm nốt',
-    draft: true,
+    voice: false,
     title: 'Khúc nhạc chậm',
     blurb: 'Một giai điệu cổ điển thong thả, tập ngân nốt cho đủ và đệm hợp âm.',
     hand: 'B',
@@ -400,7 +400,7 @@ const LESSONS = [
   {
     id: 'not-la',
     chapter: 'Rời thế tay Đô',
-    draft: true,
+    voice: false,
     title: 'Với lên nốt La',
     blurb: 'Ngón út với thêm một phím, đủ để đánh bài Ngôi sao lấp lánh.',
     hand: 'R',
@@ -417,7 +417,7 @@ const LESSONS = [
   {
     id: 'luon-ngon',
     chapter: 'Rời thế tay Đô',
-    draft: true,
+    voice: false,
     title: 'Luồn ngón cái',
     blurb: 'Ngón cái chui xuống dưới bàn tay để đánh trọn tám nốt của gam Đô.',
     hand: 'R',
@@ -435,7 +435,7 @@ const LESSONS = [
   {
     id: 'gam-tay-trai',
     chapter: 'Rời thế tay Đô',
-    draft: true,
+    voice: false,
     title: 'Gam Đô tay trái',
     blurb: 'Tay trái đi gam Đô, chỗ đổi ngón nằm ngược với tay phải.',
     hand: 'L',
@@ -452,7 +452,7 @@ const LESSONS = [
   {
     id: 'gam-thanh-bai',
     chapter: 'Rời thế tay Đô',
-    draft: true,
+    voice: false,
     title: 'Gam Đô thành bài hát',
     blurb: 'Gam Đô đi xuống, thêm chút nhịp là ra bài Joy to the World.',
     hand: 'R',
@@ -467,7 +467,7 @@ const LESSONS = [
   {
     id: 'fa-thang',
     chapter: 'Rời thế tay Đô',
-    draft: true,
+    voice: false,
     title: 'Phím đen đầu tiên: Fa thăng',
     blurb: 'Dời bàn tay lên thế tay Rê và bấm phím đen đầu tiên.',
     hand: 'R',
@@ -484,7 +484,7 @@ const LESSONS = [
   {
     id: 'si-giang',
     chapter: 'Rời thế tay Đô',
-    draft: true,
+    voice: false,
     title: 'Si giáng và thế tay Fa',
     blurb: 'Dấu giáng là phím đen bên trái; đánh lại Khúc hoan ca từ nốt La.',
     hand: 'R',
@@ -537,4 +537,13 @@ for (const lesson of LESSONS) {
     if (step.hint) LINES[`${lesson.id}-${i + 1}-hint`] = step.hint;
   });
   LINES[`${lesson.id}-end`] = lesson.end;
+}
+
+// Những câu chưa thu giọng: thầy không đọc, chữ vẫn hiện trên màn hình. Gồm mọi câu của các bài ghi `voice: false`
+// và mấy câu nhắc nốt La, nốt Si, nốt thăng giáng. Thu xong câu nào thì bỏ câu đó khỏi đây.
+const UNVOICED = new Set(['wrong-any', ...['wrong', 'right', 'left', 'review'].flatMap(kind => [`${kind}-la`, `${kind}-si`])]);
+for (const lesson of LESSONS) {
+  if (lesson.voice !== false) continue;
+  lesson.steps.forEach((step, i) => UNVOICED.add(`${lesson.id}-${i + 1}`));
+  UNVOICED.add(`${lesson.id}-end`);
 }

@@ -57,7 +57,7 @@ const COURSE = location.hash === '#nhap' ? LESSONS : LESSONS.filter(lesson => !l
 const player = new Audio();
 
 // Nói câu có mã `id`. `then` chạy khi nói xong; nếu tệp không phát được thì chạy sau
-// một khoảng chờ ước theo độ dài câu.
+// một khoảng chờ ước theo độ dài câu. Câu chưa thu giọng thì thầy im, chờ đủ lâu cho người học đọc chữ.
 function say(id, then) {
   let fired = false;
   const done = () => {
@@ -65,6 +65,12 @@ function say(id, then) {
     fired = true;
     if (then) then();
   };
+  if (UNVOICED.has(id)) {
+    player.onended = player.onerror = null;
+    player.pause();
+    if (then) setTimeout(done, 1200 + LINES[id].length * 65);
+    return;
+  }
   player.onended = player.onerror = done;
   player.src = `audio/${id}.mp3`;
   player.play().catch(done);
@@ -906,6 +912,7 @@ function render() {
     $('handTag').textContent = HAND_NAME[step.hand] || '';
     $('say').textContent = step.text;
     $('demo').hidden = !step.seq || !!step.quiz;
+    $('repeat').hidden = UNVOICED.has(step.line); // bước chưa có giọng thì không có gì để nghe lại
     $('beats').hidden = !step.bpm;
     $('tempo').textContent = `Tốc độ ${Math.round(tempo * 100)}%`;
 
@@ -1063,6 +1070,12 @@ function renderHome() {
     button.querySelector('.num').textContent = i + 1;
     button.querySelector('.title').textContent = item.title;
     button.querySelector('.blurb').textContent = item.blurb;
+    if (item.voice === false) {
+      const tag = document.createElement('span');
+      tag.className = 'novoice';
+      tag.textContent = 'Chưa có giọng đọc';
+      button.querySelector('.what').append(tag);
+    }
     if (finishedIds.includes(item.id)) button.querySelector('.state').append(starRow(starsOf(item)));
     button.addEventListener('click', () => openLesson(i));
     row.append(button);
